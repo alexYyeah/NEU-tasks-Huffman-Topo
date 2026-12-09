@@ -276,6 +276,37 @@ flowchart TD
 
 详细任务分配见 `docs/task_assignment.md`。
 
+
+### 6.1 组员负责的目录与文件（开发导航）
+
+> 甲、乙、丙为暂定代号，后续可替换为真实姓名。两个课题的 `include/` 和 `src/` 均为共享目录，按模块文件划分责任，不由某一人独占整个目录。
+
+| 组员 | 负责路径（相对仓库根目录） | 任务 |
+| --- | --- | --- |
+| **甲（组长）** | [A5-Huffman/include/](A5-Huffman/include/) 与 [A5-Huffman/src/](A5-Huffman/src/) 中的 `frequency`、`huffman_tree`、`codec`、`bit_stream` 对应 .h/.cpp | 频率统计、静态链表建树、码表、编解码及比特流 |
+| **甲** | [B11-Topo/benchmarks/](B11-Topo/benchmarks/) | CSR 与普通邻接表等性能对比 |
+| **甲** | [B11-Topo/include/graph_update.h](B11-Topo/include/graph_update.h)、[B11-Topo/src/graph_update.cpp](B11-Topo/src/graph_update.cpp) | 图查询与动态更新（扩展） |
+| **乙** | [A5-Huffman/include/](A5-Huffman/include/) 与 [A5-Huffman/src/](A5-Huffman/src/) 中的 `file_format`、`input` 对应 .h/.cpp，以及 `main.cpp`、`ui_main.cpp` | 文件格式、三种输入及 A5 菜单 |
+| **乙** | [B11-Topo/include/](B11-Topo/include/) 与 [B11-Topo/src/](B11-Topo/src/) 中的 `csr_graph`、`graph_input` 对应 .h/.cpp | 图输入与 CSR 构建 |
+| **乙** | [docs/a5_format.md](docs/a5_format.md) | HUF 文件格式规范 |
+| **丙** | [A5-Huffman/include/query.h](A5-Huffman/include/query.h)、[A5-Huffman/src/query.cpp](A5-Huffman/src/query.cpp) | A5 查询与更新 |
+| **丙** | [A5-Huffman/tests/](A5-Huffman/tests/)、[A5-Huffman/benchmarks/](A5-Huffman/benchmarks/) | A5 测试与性能评估 |
+| **丙** | [B11-Topo/include/](B11-Topo/include/) 与 [B11-Topo/src/](B11-Topo/src/) 中的 `topo_sort`、`cycle_detection` 对应 .h/.cpp，以及 `main.cpp`、`ui_main.cpp` | Kahn 栈排序、报环、结果展示；DFS 为扩展 |
+| **丙** | [B11-Topo/tests/](B11-Topo/tests/) | B11 正确性与边界测试 |
+
+### 6.2 公共目录与协作规则
+
+| 路径 | 建议维护方式 |
+| --- | --- |
+| [docs/](docs/) | 甲负责架构与统稿，乙维护文件格式与工程说明，丙维护测试记录；各自更新负责模块的接口说明 |
+| [docs/report/](docs/report/) | 三人共同撰写各自模块报告，甲统稿 |
+| [A5-Huffman/samples/](A5-Huffman/samples/) | 乙提供输入样例，甲、丙补充算法和边界测试数据 |
+| [B11-Topo/samples/](B11-Topo/samples/) | 乙提供图输入样例，甲、丙补充性能和环检测用例 |
+| [scripts/](scripts/)、[.github/workflows/](.github/workflows/)、根目录构建配置 | 建议甲负责集成与评审，乙协作维护构建，丙协作维护测试流程 |
+
+同一时间同一源码文件由一名主责成员修改；其他成员通过功能分支和 Pull Request 协作。测试目录的维护责任不免除模块作者编写单元测试的责任。公共目录的具体维护安排为工程协作建议，可由小组调整。
+
+
 ## 七、开发环境
 
 | 项目 | 技术选型 |
