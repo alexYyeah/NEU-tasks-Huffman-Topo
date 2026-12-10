@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <iomanip>
 #include <cstddef>
+#include <limits>
 #include <fstream>
 
 #include "input.h"
