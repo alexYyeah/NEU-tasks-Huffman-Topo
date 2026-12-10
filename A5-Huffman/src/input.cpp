@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <limits>
 #include <fstream>
+#include <stdexcept>
 
 #include "input.h"
 
