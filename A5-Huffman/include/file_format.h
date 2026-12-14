@@ -1,17 +1,22 @@
 
 #pragma once
 
-#include <cstdint>
+#include "codec.h"
+
 #include <string>
-#include <vector>
 
 namespace a5 {
 
-    // 将字节数组写入文件
-    // 禁止覆盖已有文件
+    // 二进制文件写入
     void writeFile(
         const std::string& path,
-        const std::vector<std::uint8_t>& data
+        const Bytes& data
+    );
+
+    // 检查压缩数据的基础合法性
+    // 不合法时抛出异常
+    void validateCompressedData(
+        const CompressedData& data
     );
 
 }
