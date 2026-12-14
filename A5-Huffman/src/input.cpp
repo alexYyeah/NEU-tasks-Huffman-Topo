@@ -117,56 +117,59 @@ namespace a5{
 
     }
 
-
-    //随机数字模块
-    std::vector<std::uint8_t> generateRandomData(
-        const std::size_t length                                    //生成的字节数量
-        const std::string& charset                                  //供选择的字节池
-        const std::optional <std::uint32_t> seed = std::nullopt;    //可选的随机种子，用于可复现的性能试验等
-    ){
-        //1. 检查字符池
+    
+        //随机数字模块
+        std::vector<std::uint8_t> generateRandomData(
+        std::size_t length,
+        const std::string& charset,
+        std::optional<std::uint32_t> seed
+    ) {
+        // 1. 检查字符池是否合法
         if (charset.empty()) {
             throw std::invalid_argument("字符集不能为空");
         }
-
-        //2. 创建字节数组
+    
+        // 2. 创建动态顺序存储容器
         std::vector<std::uint8_t> data;
-
-        //3. 检查长度范围
+    
+        // 3. 检查长度范围
         if (length > data.max_size()) {
             throw std::length_error("生成长度过大");
         }
-
-        //4. 处理空数据
+    
+        // 4. 处理空数据
         if (length == 0) {
             return data;
         }
-
-        //5. 确定随机种子，没有指定种子就自行生成一个
+    
+        // 5. 确定随机种子
         const std::uint32_t actualSeed = seed
             ? *seed
-            : static_cast<std::uint32_t> (
+            : static_cast<std::uint32_t>(
                 std::random_device{}()
             );
-
-        //6. 创建随机数引擎
-        std::mt19937 engine{actualSeed};//初始化伪随机数引擎
-
-        //7. 创建随机下标分布
-        std::uniform_int_distribution dist(0, charset.set() - 1); 
-        
-        //8. 提前预留内存
-        data.reserve(length);
-
-        //9. 生成随机字节
+    
+        // 6. 创建随机数引擎
+        std::mt19937 engine{actualSeed};
+    
+        // 7. 创建随机下标分布
+        std::uniform_int_distribution<std::size_t> dist(
+            0, charset.size() - 1
+        );
+    
+        // 8. 建立指定长度的顺序存储空间
+        data.resize(length);
+    
+        // 9. 遍历顺序结构并赋值
         for (std::size_t i = 0; i < length; ++i) {
-            const auto index = dist(engine);
-
-            data.push_back(
-                static_cast<std::uint8_t> (charset[index])
+    
+            const std::size_t index = dist(engine);
+    
+            data[i] = static_cast<std::uint8_t>(
+                charset[index]
             );
         }
-
+    
         return data;
     }
 
