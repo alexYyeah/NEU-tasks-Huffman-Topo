@@ -126,7 +126,7 @@ namespace a5{
     ){
         //1. 检查字符池
         if (charset.empty()) {
-            throw std::invalid_argument("字符集不能为空")；
+            throw std::invalid_argument("字符集不能为空");
         }
 
         //2. 创建字节数组
