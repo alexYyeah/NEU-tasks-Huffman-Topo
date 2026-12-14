@@ -1,11 +1,13 @@
 #pragma once
 
-#include <vector>
-#include <string>
-#include <cstdint>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
 
-namespace a5{
+namespace a5 {
+
     std::vector<std::uint8_t> textToBytes(
         const std::string& text
     );
@@ -15,6 +17,9 @@ namespace a5{
     );
 
     std::vector<std::uint8_t> generateRandomData(
-        const std::string& charset
+        std::size_t length,
+        const std::string& charset,
+        std::optional<std::uint32_t> seed = std::nullopt
     );
+
 }
