@@ -1,5 +1,6 @@
 #include "query.h"
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
