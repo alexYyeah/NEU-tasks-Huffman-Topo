@@ -1,3 +1,8 @@
-#include "frequency.h"
-#include <stdexcept>
-namespace a5 { FrequencyTable count_frequency(const Bytes&) { throw std::logic_error("TODO: count_frequency"); } }
+void CountFrequence(const string &text,int freq[]){
+    for(int i=0;i<256;i++){
+        freq[i]=0;
+    }
+    for(unsigned char c:text){
+        freq[c]++;
+    }
+}
