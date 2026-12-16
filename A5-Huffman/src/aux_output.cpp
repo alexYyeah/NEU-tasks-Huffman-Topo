@@ -21,7 +21,7 @@ void saveCodeTable(const std::string& path, const FrequencyTable& freq, const Co
     }
     if (!text) throw std::runtime_error("cannot format code table");
     const auto content = text.str();
-    const std::vector<std::uint8_t> bytes(content.begin(), content.end());
+    const Bytes bytes(content.begin(), content.end());
     writeFile(path, bytes);
 }
 }

@@ -1,3 +1,139 @@
+#include "aux_output.h"
+#include "query.h"
+#include <charconv>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+
+namespace {
+
+struct EndInput {};
+
+struct Model {
+    bool loaded{};
+    a5::FrequencyTable freq{};
+    a5::CodeTable codes{};
+    a5::HuffmanTree tree{};
+};
+
+void printMenu() {
+    std::cout
+        << "\n1 Text   2 File   3 Random   4 Decompress\n"
+        << "5 Load archive   6 Query byte   7 Save codes\n"
+        << "8 Update model   9 List all   0 Exit\n";
+}
+
+std::string ask(const char* prompt) {
+    std::cout << prompt;
+    std::string line;
+    char c;
+    while (std::cin.get(c) && c != '\n') {
+        if (line.size() == a5::maxRawBytes) {
+            std::cin.ignore(
+                std::numeric_limits<std::streamsize>::max(), '\n'
+            );
+            throw std::length_error("Line too long");
+        }
+        line.push_back(c);
+    }
+    if (!std::cin && line.empty()) {
+        throw EndInput{};
+    }
+    if (!line.empty() && line.back() == '\r') {
+        line.pop_back();
+    }
+    if (line.find('\0') != std::string::npos) {
+        throw std::invalid_argument("Invalid input");
+    }
+    return line;
+}
+
+std::uint64_t number(
+    const char* prompt, std::uint64_t limit
+) {
+    const auto line = ask(prompt);
+    const auto end = line.data() + line.size();
+    std::uint64_t value{};
+    const auto result = std::from_chars(
+        line.data(), end, value
+    );
+    if (result.ec != std::errc{} ||
+        result.ptr != end || value > limit) {
+        throw std::invalid_argument("Invalid number");
+    }
+    return value;
+}
+
+a5::Byte symbol() {
+    return static_cast<a5::Byte>(
+        number("Byte (0-255): ", 255)
+    );
+}
+
+void requireModel(const Model& model) {
+    if (!model.loaded) {
+        throw std::logic_error("Load an archive first");
+    }
+}
+
+void printRow(const a5::QueryResult& row) {
+    std::cout << "Byte " << static_cast<unsigned>(row.ch)
+              << " frequency " << row.frequency
+              << " code " << row.code
+              << " length " << row.code.size() << '\n';
+}
+
+void loadModel(Model& model) {
+    const auto info = a5::query_archive_info(
+        ask("Archive path: ")
+    );
+    if (!info.valid) {
+        throw std::runtime_error("Cannot load archive");
+    }
+
+    // 读包和重建都成功以后才替换上一次的模型
+    Model next{};
+    next.freq = info.header.freq;
+    next.codes = a5::rebuildCodeTable(next.freq, next.tree);
+    next.loaded = true;
+    model = std::move(next);
+
+    std::cout << "Original bytes: " << info.originalSize
+              << " Archive bytes: " << info.fileSize
+              << " Ratio: ";
+    if (info.originalSize == 0) {
+        std::cout << "N/A\n";
+    } else {
+        std::cout << info.ratio * 100 << "%\n";
+    }
+}
+
+void updateModel(Model& model) {
+    requireModel(model);
+    const auto ch = symbol();
+    const auto op = number("1 Set  2 Add  3 Subtract: ", 3);
+    if (op == 0) {
+        throw std::invalid_argument("Invalid operation");
+    }
+    const auto value = number(
+        "Value: ", std::numeric_limits<std::uint64_t>::max()
+    );
+    a5::UpdateResult result;
+    if (op == 1) {
+        result = a5::update_frequency(model.freq, ch, value, model.tree);
+    } else if (op == 2) {
+        result = a5::increment_frequency(model.freq, ch, value, model.tree);
+    } else {
+        result = a5::decrement_frequency(model.freq, ch, value, model.tree);
+    }
+    model.freq = result.frequencies;
+    model.codes = std::move(result.codes);
+    std::cout << (result.changed ? "Model updated" : "No change")
+              << " (archive unchanged)\n";
+}
+
+}
 
 void run_menu() {
     Model model{};

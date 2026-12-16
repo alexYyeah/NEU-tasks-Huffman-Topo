@@ -1,5 +1,6 @@
 
 #include "input.h"
+#include "codec.h"
 
 #include <cassert>
 #include <iostream>
@@ -127,6 +128,10 @@ int main() {
         a5::readFile(dir + "/red.bmp") == bmp
     );
 
+    assert(a5::compress(dir + "/red.bmp", dir + "/red.huf"));
+    assert(a5::decompress(dir + "/red.huf", dir + "/restored.bmp"));
+    assert(a5::readFile(dir + "/restored.bmp") == bmp);
+
     std::cout << "[PASS] BMP 图片\n";
 
     // 测试五：空文件
@@ -157,6 +162,8 @@ int main() {
         "spaces.txt",
         "binary.bin",
         "red.bmp",
+        "red.huf",
+        "restored.bmp",
         "empty.txt"
     }) {
         std::filesystem::remove(

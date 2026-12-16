@@ -1,9 +1,11 @@
 
 #include "file_format.h"
-#include "huffman_legacy.h"
+#include "huffman.h"
+#include "input.h"
+#include "bit_stream.h"
 
 #include <filesystem>
-#include <fstream>
+#include <cstdio>
 #include <limits>
 #include <stdexcept>
 
@@ -12,30 +14,16 @@ namespace a5 {
     // 二进制文件写入模块
     void writeFile(
         const std::string& path,
-        const std::vector<std::uint8_t>& data
+        const Bytes& data
     ) {
         // 1. 检查输出路径
-        if (path.empty()) {
+        if (path.empty() || path.find('\0') != std::string::npos) {
             throw std::invalid_argument(
-                "输出路径不能为空"
+                "输出路径为空或含空字符"
             );
         }
 
-        // 2. 检查数据大小是否超出可表示范围
-        if (
-            static_cast<std::uintmax_t>(data.size()) >
-            static_cast<std::uintmax_t>(
-                std::numeric_limits<
-                    std::streamsize
-                >::max()
-            )
-        ) {
-            throw std::length_error(
-                "待写入的数据过大"
-            );
-        }
-
-        // 3. 检查目标文件是否已经存在
+        // 2. 检查目标文件是否已经存在
         if (std::filesystem::exists(
                 std::filesystem::symlink_status(path)
             )) {
@@ -44,11 +32,9 @@ namespace a5 {
             );
         }
 
-        // 4. 以二进制模式打开输出文件
-        std::ofstream file(
-            path,
-            std::ios::binary | std::ios::trunc
-        );
+        // 3. 以二进制模式打开输出文件
+        // x 使检查后才出现的同名文件也不会被截断
+        auto file = std::fopen(path.c_str(), "wbx");
 
         if (!file) {
             throw std::runtime_error(
@@ -56,30 +42,26 @@ namespace a5 {
             );
         }
 
-        // 5. 批量写入字节
+        // 4. 批量写入字节
         if (!data.empty()) {
-            file.write(
-                reinterpret_cast<const char*>(
-                    data.data()
-                ),
-                static_cast<std::streamsize>(
-                    data.size()
-                )
+            const auto written = std::fwrite(
+                data.data(), 1, data.size(), file
             );
 
-            // 6. 检查写入结果
-            if (!file) {
+            // 5. 检查写入结果
+            if (written != data.size()) {
+                std::fclose(file);
                 throw std::runtime_error(
                     "文件写入失败: " + path
                 );
             }
         }
 
-        // 7. 关闭文件
-        file.close();
+        // 6. 关闭文件
+        const int status = std::fclose(file);
 
-        // 8. 检查最终状态
-        if (!file) {
+        // 7. 检查最终状态
+        if (status != 0) {
             throw std::runtime_error(
                 "文件关闭失败: " + path
             );
@@ -93,7 +75,7 @@ namespace a5::huf1 {
 
     // 小端整数序列化
     void appendLE(
-        std::vector<std::uint8_t>& output,
+        Bytes& output,
         std::uint64_t value,
         std::size_t width
     ) {
@@ -121,14 +103,14 @@ namespace a5::huf1 {
                     (value >> (8 * i)) & 0xFFu
                 );
 
-            // 4. 追加到字节数组
+            // 3. 追加到字节数组
             output.push_back(byte);
         }
     }
 
     // 小端整数反序列化
     std::uint64_t readLE(
-        const std::vector<std::uint8_t>& input,
+        const Bytes& input,
         std::size_t& pos,
         std::size_t width
     ) {
@@ -152,7 +134,7 @@ namespace a5::huf1 {
         // 3. 初始化结果
         std::uint64_t value = 0;
 
-        // 4. 将每个字节放回正确的位置
+        // 3. 将每个字节放回正确的位置
         for (std::size_t i = 0; i < width; ++i) {
             value |=
                 static_cast<std::uint64_t>(
@@ -160,10 +142,10 @@ namespace a5::huf1 {
                 ) << (8 * i);
         }
 
-        // 5. 更新读取游标
+        // 4. 更新读取游标
         pos += width;
 
-        // 6. 返回还原后的整数
+        // 5. 返回还原后的整数
         return value;
     }
 
@@ -172,66 +154,19 @@ namespace a5::huf1 {
 
 namespace a5 {
 
-void writeHufFile(
-    const std::string& path,
-    const HufHeader& header,
-    const std::vector<std::uint8_t>& payload,
-    bool overwrite
+// 读写两端共用同一棵树的建树规则和载荷检查
+static std::string checkPayload(
+    const FrequencyTable& freq,
+    const Bytes& payload,
+    int& pad
 ) {
-    // 1. 保留 A04 的禁止覆盖策略
-    if (overwrite) {
-        throw std::invalid_argument(
-            "暂不支持覆盖文件"
-        );
-    }
-
-    // 2. 检查频率，计算原始大小和符号数量
-    int total = 0;
-    std::uint16_t symbolCount = 0;
-
-    for (int f : header.freq) {
-        if (
-            f < 0 ||
-            f > std::numeric_limits<int>::max()
-                - total
-        ) {
-            throw std::invalid_argument(
-                "频率非法或总和过大"
-            );
-        }
-
-        total += f;
-
-        if (f != 0) {
-            ++symbolCount;
-        }
-    }
-
-    const auto originalSize =
-        static_cast<std::uint64_t>(total);
-
-    // 3. 检查 pad 和实际载荷大小
-    if (header.pad < 0 || header.pad > 7) {
-        throw std::invalid_argument(
-            "pad 超出范围"
-        );
-    }
-
-    if (header.dataSize != payload.size()) {
-        throw std::invalid_argument(
-            "dataSize 与载荷不一致"
-        );
-    }
-
     // 4. 调用甲的算法重建码表
-    auto freq = header.freq;
-
     auto tree =
-        legacy::BuildHuffmanT(freq.data());
+        BuildHuffmanT(freq);          // 用频率表重建同一棵树
 
-    std::string codes[256]{};
+    CodeTable codes{};
 
-    legacy::GenCode(
+    GenCode(
         tree, tree.root, "", codes
     );
 
@@ -247,10 +182,7 @@ void writeHufFile(
             continue;
         }
 
-        const auto f =
-            static_cast<std::uint64_t>(
-                freq[i]
-            );
+        const auto f = freq[i];
 
         const auto length =
             static_cast<std::uint64_t>(
@@ -289,43 +221,76 @@ void writeHufFile(
             (8 - validBits % 8) % 8
         );
 
-    if (
-        header.dataSize != expectedBytes ||
-        header.pad != expectedPad
-    ) {
-        throw std::invalid_argument(
-            "载荷长度或 pad 与码长不符"
-        );
+    if (payload.size() != expectedBytes) {
+        throw std::invalid_argument("载荷长度错误");
     }
 
     // 7. 检查实际补齐位是否全部为零
-    if (
-        !payload.empty() &&
-        header.pad != 0
-    ) {
-        const auto mask =
-            (1u << header.pad) - 1u;
+    const auto bits = BytesToBitString(payload, expectedPad);
 
-        if ((payload.back() & mask) != 0) {
-            throw std::invalid_argument(
-                "低位补齐位必须为零"
+    // 8. 检查单符号载荷、非法路径和实际解码频率
+    auto text = DeCode(bits, tree);
+    FrequencyTable actual{};
+    CountFrequence(text, actual);
+    if (actual != freq) {
+        throw std::invalid_argument("解码频率与频率表不符");
+    }
+
+    pad = expectedPad;
+    return text;
+}
+
+void writeHufFile(
+    const std::string& path,
+    const HufHeader& header,
+    const Bytes& payload
+) {
+    // 1. 保留 A04 的禁止覆盖策略
+    // 2. 检查频率，计算原始大小和符号数量
+    std::uint64_t total = 0;
+    std::uint16_t symbolCount = 0;
+
+    for (auto f : header.freq) {
+        if (
+            f > std::numeric_limits<std::uint64_t>::max()
+                - total
+        ) {
+            throw std::overflow_error(
+                "频率非法或总和过大"
             );
+        }
+
+        total += f;
+
+        if (f != 0) {
+            ++symbolCount;
         }
     }
 
-    // 8. 检查单符号载荷
-    if (symbolCount == 1) {
-        for (std::uint8_t byte : payload) {
-            if (byte != 0) {
-                throw std::invalid_argument(
-                    "单符号载荷必须全零"
-                );
-            }
-        }
+    const auto originalSize = total;
+
+    // 3. 检查 pad 和实际载荷大小
+    if (header.pad < 0 || header.pad > 7) {
+        throw std::invalid_argument(
+            "pad 超出范围"
+        );
+    }
+
+    if (header.dataSize != payload.size()) {
+        throw std::invalid_argument(
+            "dataSize 与载荷不一致"
+        );
+    }
+
+    checkFileSize(originalSize);
+    int pad = 0;
+    checkPayload(header.freq, payload, pad);
+    if (header.pad != pad) {
+        throw std::invalid_argument("pad 与码长不符");
     }
 
     // 9. 提前分配输出空间
-    std::vector<std::uint8_t> output;
+    Bytes output;
 
     const std::size_t headerSize =
         15 + 9 * static_cast<std::size_t>(
@@ -377,9 +342,7 @@ void writeHufFile(
 
         huf1::appendLE(
             output,
-            static_cast<std::uint64_t>(
-                header.freq[i]
-            ),
+            header.freq[i],
             8
         );
     }
@@ -393,6 +356,120 @@ void writeHufFile(
 
     // 14. 保存完整压缩包
     writeFile(path, output);
+}
+
+std::string readHufFile(
+    const std::string& path,
+    HufHeader& header,
+    Bytes& payload
+) {
+    // 1. 读取文件并检查固定文件头
+    // 最优前缀码不会比固定 8 位编码更长，另加最大稀疏表
+    const auto bytes = readFile(path, maxRawBytes + 15 + 9 * 256);
+
+    if (bytes.size() < 15) {
+        throw std::invalid_argument(
+            "固定文件头截断"
+        );
+    }
+
+    if (
+        bytes[0] != 0x48 ||
+        bytes[1] != 0x55 ||
+        bytes[2] != 0x46 ||
+        bytes[3] != 0x31
+    ) {
+        throw std::invalid_argument(
+            "Magic 不是 HUF1"
+        );
+    }
+
+    // 2. 读取固定字段
+    std::size_t pos = 4;
+
+    if (huf1::readLE(bytes, pos, 1) != 1) {
+        throw std::invalid_argument(
+            "不支持的版本"
+        );
+    }
+
+    const auto originalSize =
+        huf1::readLE(bytes, pos, 8);
+
+    const auto symbolCount =
+        huf1::readLE(bytes, pos, 2);
+
+    checkFileSize(originalSize);
+    if (
+        symbolCount > 256 ||
+        symbolCount >
+        (bytes.size() - pos) / 9
+    ) {
+        throw std::invalid_argument(
+            "频率表截断"
+        );
+    }
+
+    // 3. 在临时对象中恢复频率表
+    HufHeader temp{};
+
+    std::uint64_t total = 0;
+
+    for (
+        std::size_t i = 0;
+        i < symbolCount;
+        ++i
+    ) {
+        const auto symbol =
+            huf1::readLE(bytes, pos, 1);
+
+        const auto frequency =
+            huf1::readLE(bytes, pos, 8);
+
+        if (temp.freq[symbol] != 0) {
+            throw std::invalid_argument(
+                "重复符号"
+            );
+        }
+
+        if (
+            frequency == 0 ||
+            frequency > originalSize - total
+        ) {
+            throw std::invalid_argument(
+                "频率非法或总和超出原始大小"
+            );
+        }
+
+        temp.freq[symbol] = frequency;
+
+        total += frequency;
+    }
+
+    if (total != originalSize) {
+        throw std::invalid_argument(
+            "频率总和不等于原始大小"
+        );
+    }
+
+    // 4. 提取载荷，复用甲的算法重建哈夫曼树并恢复 pad
+    using Difference =
+        Bytes::difference_type;
+
+    Bytes tempPayload(
+        bytes.begin() +
+            static_cast<Difference>(pos),
+        bytes.end()
+    );
+
+    temp.dataSize = tempPayload.size();
+    auto text = checkPayload(temp.freq, tempPayload, temp.pad);
+
+    // 所有检查通过后再提交最终结果
+    header = temp;
+
+    payload.swap(tempPayload);
+    return text;
 }
 
 }

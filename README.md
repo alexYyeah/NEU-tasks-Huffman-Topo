@@ -14,7 +14,7 @@
 
 项目采用 C++17 进行开发，使用 CMake 管理构建流程，使用 Git 和 GitHub 进行版本管理与团队协作。
 
-两个课题采用独立的模块化设计，支持独立编译、运行、测试和性能评估。
+A5 已接通压缩、解压和查询菜单，详见 [操作示例](A5-Huffman/README.md)。B11 可单独构建和启动，图算法及性能实验待完成。
 
 ## 二、项目目录结构
 
@@ -33,8 +33,9 @@ NEU-tasks-Huffman-Topo/
 │   ├── CMakeLists.txt
 │   ├── README.md
 │   ├── include/
-│   │   ├── huffman_tree.h
+│   │   ├── huffman.h
 │   │   ├── frequency.h
+│   │   ├── aux_output.h
 │   │   ├── codec.h
 │   │   ├── bit_stream.h
 │   │   ├── file_format.h
@@ -42,8 +43,9 @@ NEU-tasks-Huffman-Topo/
 │   │   └── query.h
 │   ├── src/
 │   │   ├── main.cpp
-│   │   ├── huffman_tree.cpp
-│   │   ├── frequency.cpp
+│   │   ├── huffman.cpp
+│   │   ├── archive_info.cpp
+│   │   ├── aux_output.cpp
 │   │   ├── codec.cpp
 │   │   ├── bit_stream.cpp
 │   │   ├── file_format.cpp
@@ -51,6 +53,8 @@ NEU-tasks-Huffman-Topo/
 │   │   ├── query.cpp
 │   │   └── ui_main.cpp
 │   ├── tests/
+│   │   ├── test_input.cpp / test_read_file.cpp
+│   │   ├── menu.cmake / test_support.h
 │   │   ├── test_tree.cpp
 │   │   ├── test_codec.cpp
 │   │   └── test_format.cpp
@@ -134,12 +138,12 @@ NEU-tasks-Huffman-Topo/
 | `include/` | 存放头文件，定义数据结构、类、函数声明和模块接口 |
 | `src/` | 存放 C++ 源文件，实现哈夫曼树、编码、译码、文件读写及交互界面 |
 | `tests/` | 存放单元测试和功能测试，验证算法与文件压缩的正确性 |
-| `benchmarks/` | 存放性能测试程序，测量压缩率、压缩耗时、解压耗时与空间开销 |
-| `samples/` | 存放测试用文本、BMP 图像、二进制文件等样例数据 |
+| `benchmarks/` | 预留性能测试目录，后续测量压缩率、压缩耗时、解压耗时与空间开销 |
+| `samples/` | 提供 basic.txt，BMP 和二进制用例由测试生成 |
 
 目录中的 `CMakeLists.txt` 用于管理 A5 的独立编译，`README.md` 用于记录 A5 的详细设计与操作方法。
 
-### 3.4 `B11-Topo/` — 紧缩邻接表拓扑排序
+### 3.4 `B11-Topo/` — 紧缩邻接表拓扑排序（预留）
 
 该目录是 B11 课题的独立工程，负责实现紧缩邻接表（CSR）、基于栈的 Kahn 拓扑排序以及环检测。
 
@@ -184,20 +188,22 @@ NEU-tasks-Huffman-Topo/
 
 | 模块文件 | 主要功能 |
 | --- | --- |
-| `huffman_tree.h/.cpp` | 定义静态链表二叉树，构造哈夫曼树并生成编码表 |
-| `frequency.h/.cpp` | 统计 256 种字节的出现频率 |
+| `huffman.h/.cpp` | 统计 256 种字节的出现频率，定义静态链表二叉树，构造哈夫曼树并生成编码表 |
+| `frequency.h` | 定义字节、频率表和码表，统计函数在 huffman.cpp |
 | `codec.h/.cpp` | 实现哈夫曼编码、压缩、译码和解压核心逻辑 |
 | `bit_stream.h/.cpp` | 实现比特流的逐位读取、写入和末尾补位 |
 | `file_format.h/.cpp` | 实现 `.huf` 文件头、频率表及压缩数据的读写 |
 | `input.h/.cpp` | 实现人工输入、文件输入和随机数据生成 |
 | `query.h/.cpp` | 实现频率查询、编码查询、压缩信息查询与数据更新 |
+| `archive_info.cpp` | 读包校验、统计原始大小和压缩率 |
+| `aux_output.h/.cpp` | 将码表保存为制表符分隔的文本 |
 | `ui_main.cpp` | 实现控制台菜单、用户交互及结果展示 |
 | `main.cpp` | A5 程序入口 |
 | `test_tree.cpp` | 测试建树和哈夫曼编码的正确性 |
 | `test_codec.cpp` | 测试压缩与解压的往返一致性 |
 | `test_format.cpp` | 测试压缩文件格式、读写及异常处理 |
 
-### 4.2 B11 紧缩邻接表拓扑排序
+### 4.2 B11 紧缩邻接表拓扑排序（后续计划）
 
 | 模块文件 | 主要功能 |
 | --- | --- |
@@ -206,6 +212,8 @@ NEU-tasks-Huffman-Topo/
 | `cycle_detection.h/.cpp` | 实现环检测，可扩展 DFS 三色标记与环路径输出 |
 | `graph_input.h/.cpp` | 实现人工输入、文件读图及随机图生成 |
 | `graph_update.h/.cpp` | 实现图查询、动态加边、删边与重新建图等扩展功能 |
+| `archive_info.cpp` | 读包校验、统计原始大小和压缩率 |
+| `aux_output.h/.cpp` | 将码表保存为制表符分隔的文本 |
 | `ui_main.cpp` | 实现控制台菜单、CSR 信息和排序结果展示 |
 | `main.cpp` | B11 程序入口 |
 | `test_csr.cpp` | 测试 CSR 构建及 h、list 数组的正确性 |
@@ -283,13 +291,13 @@ flowchart TD
 
 | 组员 | 负责路径（相对仓库根目录） | 任务 |
 | --- | --- | --- |
-| **甲（组长）** | [A5-Huffman/include/](A5-Huffman/include/) 与 [A5-Huffman/src/](A5-Huffman/src/) 中的 `frequency`、`huffman_tree`、`codec`、`bit_stream` 对应 .h/.cpp | 频率统计、静态链表建树、码表、编解码及比特流 |
+| **甲（组长）** | [A5-Huffman/include/](A5-Huffman/include/) 与 [A5-Huffman/src/](A5-Huffman/src/) 中的 `frequency`、`huffman`、`codec`、`bit_stream` 对应 .h/.cpp | 频率统计、静态链表建树、码表、编解码及比特流 |
 | **甲** | [B11-Topo/benchmarks/](B11-Topo/benchmarks/) | CSR 与普通邻接表等性能对比 |
 | **甲** | [B11-Topo/include/graph_update.h](B11-Topo/include/graph_update.h)、[B11-Topo/src/graph_update.cpp](B11-Topo/src/graph_update.cpp) | 图查询与动态更新（扩展） |
-| **乙** | [A5-Huffman/include/](A5-Huffman/include/) 与 [A5-Huffman/src/](A5-Huffman/src/) 中的 `file_format`、`input` 对应 .h/.cpp，以及 `main.cpp`、`ui_main.cpp` | 文件格式、三种输入及 A5 菜单 |
+| **乙** | [A5-Huffman/include/](A5-Huffman/include/) 与 [A5-Huffman/src/](A5-Huffman/src/) 中的 `file_format`、`aux_output`、`input` 对应 .h/.cpp，以及 `main.cpp`、`ui_main.cpp` | 文件格式、三种输入及 A5 菜单 |
 | **乙** | [B11-Topo/include/](B11-Topo/include/) 与 [B11-Topo/src/](B11-Topo/src/) 中的 `csr_graph`、`graph_input` 对应 .h/.cpp | 图输入与 CSR 构建 |
 | **乙** | [docs/a5_format.md](docs/a5_format.md) | HUF 文件格式规范 |
-| **丙** | [A5-Huffman/include/query.h](A5-Huffman/include/query.h)、[A5-Huffman/src/query.cpp](A5-Huffman/src/query.cpp) | A5 查询与更新 |
+| **丙** | [A5-Huffman/include/query.h](A5-Huffman/include/query.h)、[A5-Huffman/src/query.cpp](A5-Huffman/src/query.cpp) 和 [archive_info.cpp](A5-Huffman/src/archive_info.cpp) | A5 查询与更新 |
 | **丙** | [A5-Huffman/tests/](A5-Huffman/tests/)、[A5-Huffman/benchmarks/](A5-Huffman/benchmarks/) | A5 测试与性能评估 |
 | **丙** | [B11-Topo/include/](B11-Topo/include/) 与 [B11-Topo/src/](B11-Topo/src/) 中的 `topo_sort`、`cycle_detection` 对应 .h/.cpp，以及 `main.cpp`、`ui_main.cpp` | Kahn 栈排序、报环、结果展示；DFS 为扩展 |
 | **丙** | [B11-Topo/tests/](B11-Topo/tests/) | B11 正确性与边界测试 |
@@ -323,7 +331,7 @@ flowchart TD
 
 ## 八、编译与运行
 
-以下为计划采用的统一构建方式，待工程初始化完成后可使用。
+需要 CMake 3.16+ 和 C++17 编译器。构建后在根目录运行 `./build/A5-Huffman/a5`，Visual Studio 多配置构建运行 `build/A5-Huffman/Debug/a5.exe`。
 
 ### 8.1 编译整个项目
 
@@ -355,7 +363,7 @@ ctest --test-dir build -C Debug --output-on-failure
 
 原则上不直接向 main 分支提交未测试的代码。
 
-各成员在对应的功能分支中开发，完成后通过 Pull Request 合并到 develop 分支。
+各成员从最新 main 建分支并提交 Pull Request，经组员审查后再合并。上表其他分支是命名示例。
 
 ## 十、Git 提交规范
 
@@ -387,24 +395,24 @@ build: initialize CMake configuration
 
 ### 基础工程
 
-- [ ] 初始化项目目录结构
-- [ ] 配置 CMake
-- [ ] 定义模块接口
-- [ ] 配置 GitHub Actions
-- [ ] 建立测试框架
+- [x] 初始化项目目录结构
+- [x] 配置 CMake
+- [x] 定义模块接口
+- [x] 配置 GitHub Actions
+- [x] 建立测试框架
 
 ### A5 哈夫曼压缩
 
-- [ ] 字节频率统计
-- [ ] 静态链表哈夫曼树
-- [ ] 哈夫曼编码表
-- [ ] 比特流读写
-- [ ] 文件压缩
-- [ ] 文件解压
-- [ ] 三种数据输入方式
-- [ ] 数据查询与更新
-- [ ] 控制台界面
-- [ ] 文本与图像无损压缩测试
+- [x] 字节频率统计
+- [x] 静态链表哈夫曼树
+- [x] 哈夫曼编码表
+- [x] 比特流读写
+- [x] 文件压缩
+- [x] 文件解压
+- [x] 三种数据输入方式
+- [x] 数据查询与更新
+- [x] 控制台界面
+- [x] 文本与图像无损压缩测试
 - [ ] 性能评估
 
 ### B11 拓扑排序

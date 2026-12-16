@@ -1,4 +1,7 @@
 #pragma once
-// TODO: 比特流读写 — 接口待团队评审。
+#include "frequency.h"
+
 namespace a5 {
+Bytes BitStringToBytes(const std::string& bits,int& pad);
+std::string BytesToBitString(const Bytes& bytes,int pad);
 }
