@@ -10,7 +10,7 @@ void CountFrequence(const std::string &text,FrequencyTable &freq){
     }
     for(unsigned char c:text){
         if(freq[c]==std::numeric_limits<std::uint64_t>::max()){
-            throw std::overflow_error("frequency overflow");
+            throw std::overflow_error("字节频率溢出");
         }
         freq[c]++;
     }
@@ -51,7 +51,7 @@ while(pq.size()>1){
     HuffNode* parent=&T.nodes[T.nodecount++];
     parent->ch=0;
     if(a->frequence>std::numeric_limits<std::uint64_t>::max()-b->frequence){
-        throw std::overflow_error("frequency total overflow");
+        throw std::overflow_error("频率总和溢出");
     }
     parent->frequence=a->frequence+b->frequence;
     parent->lchild=(int)(a-T.nodes);
