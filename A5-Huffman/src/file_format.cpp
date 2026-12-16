@@ -86,3 +86,85 @@ namespace a5 {
     }
 
 }
+
+
+namespace a5::huf1 {
+
+    // 小端整数序列化
+    void appendLE(
+        std::vector<std::uint8_t>& output,
+        std::uint64_t value,
+        std::size_t width
+    ) {
+        // 1. 检查字段宽度
+        if (width == 0 || width > 8) {
+            throw std::invalid_argument(
+                "非法整数宽度"
+            );
+        }
+
+        // 2. 检查整数能否完整存入字段
+        if (
+            width < 8 &&
+            (value >> (8 * width)) != 0
+        ) {
+            throw std::overflow_error(
+                "整数超出字段宽度"
+            );
+        }
+
+        // 3. 从低位到高位逐个提取字节
+        for (std::size_t i = 0; i < width; ++i) {
+            const auto byte =
+                static_cast<std::uint8_t>(
+                    (value >> (8 * i)) & 0xFFu
+                );
+
+            // 4. 追加到字节数组
+            output.push_back(byte);
+        }
+    }
+
+    // 小端整数反序列化
+    std::uint64_t readLE(
+        const std::vector<std::uint8_t>& input,
+        std::size_t& pos,
+        std::size_t width
+    ) {
+        // 1. 检查字段宽度
+        if (width == 0 || width > 8) {
+            throw std::invalid_argument(
+                "非法整数宽度"
+            );
+        }
+
+        // 2. 检查读取范围
+        if (
+            pos > input.size() ||
+            width > input.size() - pos
+        ) {
+            throw std::out_of_range(
+                "整数读取越界"
+            );
+        }
+
+        // 3. 初始化结果
+        std::uint64_t value = 0;
+
+        // 4. 将每个字节放回正确的位置
+        for (std::size_t i = 0; i < width; ++i) {
+            value |=
+                static_cast<std::uint64_t>(
+                    input[pos + i]
+                ) << (8 * i);
+        }
+
+        // 5. 更新读取游标
+        pos += width;
+
+        // 6. 返回还原后的整数
+        return value;
+    }
+
+}
+
