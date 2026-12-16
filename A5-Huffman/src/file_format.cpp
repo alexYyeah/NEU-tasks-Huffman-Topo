@@ -1,5 +1,6 @@
 
 #include "file_format.h"
+#include "huffman_legacy.h"
 
 #include <filesystem>
 #include <fstream>
@@ -168,3 +169,230 @@ namespace a5::huf1 {
 
 }
 
+
+namespace a5 {
+
+void writeHufFile(
+    const std::string& path,
+    const HufHeader& header,
+    const std::vector<std::uint8_t>& payload,
+    bool overwrite
+) {
+    // 1. 保留 A04 的禁止覆盖策略
+    if (overwrite) {
+        throw std::invalid_argument(
+            "暂不支持覆盖文件"
+        );
+    }
+
+    // 2. 检查频率，计算原始大小和符号数量
+    int total = 0;
+    std::uint16_t symbolCount = 0;
+
+    for (int f : header.freq) {
+        if (
+            f < 0 ||
+            f > std::numeric_limits<int>::max()
+                - total
+        ) {
+            throw std::invalid_argument(
+                "频率非法或总和过大"
+            );
+        }
+
+        total += f;
+
+        if (f != 0) {
+            ++symbolCount;
+        }
+    }
+
+    const auto originalSize =
+        static_cast<std::uint64_t>(total);
+
+    // 3. 检查 pad 和实际载荷大小
+    if (header.pad < 0 || header.pad > 7) {
+        throw std::invalid_argument(
+            "pad 超出范围"
+        );
+    }
+
+    if (header.dataSize != payload.size()) {
+        throw std::invalid_argument(
+            "dataSize 与载荷不一致"
+        );
+    }
+
+    // 4. 调用甲的算法重建码表
+    auto freq = header.freq;
+
+    auto tree =
+        legacy::BuildHuffmanT(freq.data());
+
+    std::string codes[256]{};
+
+    legacy::GenCode(
+        tree, tree.root, "", codes
+    );
+
+    // 5. 计算预期有效编码位数
+    std::uint64_t validBits = 0;
+
+    for (
+        std::size_t i = 0;
+        i < freq.size();
+        ++i
+    ) {
+        if (freq[i] == 0) {
+            continue;
+        }
+
+        const auto f =
+            static_cast<std::uint64_t>(
+                freq[i]
+            );
+
+        const auto length =
+            static_cast<std::uint64_t>(
+                codes[i].size()
+            );
+
+        if (length == 0) {
+            throw std::logic_error(
+                "缺少哈夫曼编码"
+            );
+        }
+
+        if (
+            f >
+            (
+                std::numeric_limits<
+                    std::uint64_t
+                >::max() - validBits
+            ) / length
+        ) {
+            throw std::overflow_error(
+                "编码位数过大"
+            );
+        }
+
+        validBits += f * length;
+    }
+
+    // 6. 检查预期载荷长度和补齐位数
+    const auto expectedBytes =
+        validBits / 8 +
+        (validBits % 8 != 0);
+
+    const auto expectedPad =
+        static_cast<int>(
+            (8 - validBits % 8) % 8
+        );
+
+    if (
+        header.dataSize != expectedBytes ||
+        header.pad != expectedPad
+    ) {
+        throw std::invalid_argument(
+            "载荷长度或 pad 与码长不符"
+        );
+    }
+
+    // 7. 检查实际补齐位是否全部为零
+    if (
+        !payload.empty() &&
+        header.pad != 0
+    ) {
+        const auto mask =
+            (1u << header.pad) - 1u;
+
+        if ((payload.back() & mask) != 0) {
+            throw std::invalid_argument(
+                "低位补齐位必须为零"
+            );
+        }
+    }
+
+    // 8. 检查单符号载荷
+    if (symbolCount == 1) {
+        for (std::uint8_t byte : payload) {
+            if (byte != 0) {
+                throw std::invalid_argument(
+                    "单符号载荷必须全零"
+                );
+            }
+        }
+    }
+
+    // 9. 提前分配输出空间
+    std::vector<std::uint8_t> output;
+
+    const std::size_t headerSize =
+        15 + 9 * static_cast<std::size_t>(
+            symbolCount
+        );
+
+    if (
+        headerSize > output.max_size() ||
+        payload.size() >
+            output.max_size() - headerSize
+    ) {
+        throw std::length_error(
+            "压缩包过大"
+        );
+    }
+
+    output.reserve(
+        headerSize + payload.size()
+    );
+
+    // 10. 写入 Magic
+    output.insert(
+        output.end(),
+        {0x48, 0x55, 0x46, 0x31}
+    );
+
+    // 11. 写入固定文件头
+    huf1::appendLE(output, 1, 1);
+
+    huf1::appendLE(
+        output, originalSize, 8
+    );
+
+    huf1::appendLE(
+        output, symbolCount, 2
+    );
+
+    // 12. 写入稀疏频率表
+    for (
+        std::size_t i = 0;
+        i < header.freq.size();
+        ++i
+    ) {
+        if (header.freq[i] == 0) {
+            continue;
+        }
+
+        huf1::appendLE(output, i, 1);
+
+        huf1::appendLE(
+            output,
+            static_cast<std::uint64_t>(
+                header.freq[i]
+            ),
+            8
+        );
+    }
+
+    // 13. 原样追加压缩载荷
+    output.insert(
+        output.end(),
+        payload.begin(),
+        payload.end()
+    );
+
+    // 14. 保存完整压缩包
+    writeFile(path, output);
+}
+
+}
