@@ -24,8 +24,9 @@ namespace a5 {
         }
 
         // 2. 检查目标文件是否已经存在
+        const auto target = std::filesystem::u8path(path);
         if (std::filesystem::exists(
-                std::filesystem::symlink_status(path)
+                std::filesystem::symlink_status(target)
             )) {
             throw std::runtime_error(
                 "输出路径已存在: " + path
@@ -34,7 +35,11 @@ namespace a5 {
 
         // 3. 以二进制模式打开输出文件
         // x 使检查后才出现的同名文件也不会被截断
-        auto file = std::fopen(path.c_str(), "wbx");
+#ifdef _WIN32
+        auto file = _wfopen(target.c_str(), L"wbx");
+#else
+        auto file = std::fopen(target.c_str(), "wbx");
+#endif
 
         if (!file) {
             throw std::runtime_error(

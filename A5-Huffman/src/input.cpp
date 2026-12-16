@@ -5,6 +5,7 @@
 #include <limits>
 #include <stdexcept>
 #include <fstream>
+#include <filesystem>
 #include <random>
 #include <optional>
 
@@ -47,7 +48,7 @@ namespace a5{
             throw std::invalid_argument("路径含空字符");
         }
         //1.采用二进制模式读取文件内容
-        std::ifstream file(path, std::ios::binary); 
+        std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
 
         if(!file){
             throw std::runtime_error(
