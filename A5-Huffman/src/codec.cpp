@@ -1,3 +1,14 @@
+#include "codec.h"
+#include "huffman_legacy.h"
+#include "input.h"
+#include <fstream>
+#include <limits>
+#include <vector>
+
+namespace a5 {
+using namespace std;
+using namespace legacy;
+
 // 补位：位串 -> 字节（保留原来的写法，pad 用引用带出）
 static vector<uint8_t> BitStringToBytes(const string& bits,int& pad){
     vector<uint8_t> bytes;
@@ -30,7 +41,7 @@ static string BytesToBitString(const vector<uint8_t>& bytes,int pad){
             bits.push_back(((b>>i)&1)?'1':'0');
         }
     }
-    if(pad>0 && (int)bits.size()>=pad){
+    if(pad>0 && bits.size()>=static_cast<size_t>(pad)){
         bits.erase(bits.size()-pad);
     }
     return bits;
@@ -41,15 +52,19 @@ bool compress(const string& srcPath, const string& hufPath){
     // 模块1：统一由乙的输入模块读文件
     vector<uint8_t> bytes;
     try{
-        bytes=a5::readFileBytes(srcPath);
+        bytes=a5::readFile(srcPath);
     }catch(const exception& e){
         cerr<<"源文件打开失败："<<e.what()<<endl;
         return false;
     }
     // A层次不改数据表示：vector<uint8_t> 转 string 交给甲的统计/编码函数
+    if(bytes.size()>static_cast<size_t>(numeric_limits<int>::max())){
+        cerr<<"源文件大小超出 HufHeader 可表示范围"<<endl;
+        return false;
+    }
     string raw(bytes.begin(),bytes.end());
 
-    int freq[256]={0};
+    uint64_t freq[256]={0};
     CountFrequence(raw,freq);
 
     HuffmanTree tree=BuildHuffmanT(freq);          // 静态链表树（值对象，无需 delete）
@@ -64,11 +79,11 @@ bool compress(const string& srcPath, const string& hufPath){
 
     // 模块6：改用乙的 HufHeader + writeHufFile（overwrite=true 对接原覆盖语义）
     a5::HufHeader header;
-    for(int i=0;i<256;i++){header.freq[i]=freq[i];}
+    for(int i=0;i<256;i++){header.freq[i]=static_cast<int>(freq[i]);}
     header.pad=pad;
     header.dataSize=packData.size();
     try{
-        a5::writeHufFile(hufPath,header,packData,true);
+        a5::writeHufFile(hufPath,header,packData,false);
     }catch(const exception& e){
         cerr<<"压缩输出失败："<<e.what()<<endl;
         return false;
@@ -90,7 +105,7 @@ bool decompress(const string& hufPath, const string& outPath){
         return false;
     }
 
-    int freq[256];
+    uint64_t freq[256];
     for(int i=0;i<256;i++){freq[i]=header.freq[i];}
     HuffmanTree tree=BuildHuffmanT(freq);          // 用频率表重建同一棵树
     string text="";
@@ -112,27 +127,7 @@ bool decompress(const string& hufPath, const string& outPath){
     return true;
 }
 
-// ========== 模块7辅助：查压缩包信息 ==========
-ArchiveInfo inspectArchive(const string& hufPath){
-    ArchiveInfo info;
-    a5::HufHeader header;
-    vector<uint8_t> packBytes;
-    try{
-        a5::readHufFile(hufPath,header,packBytes);  // 模块6：统一读头，自带校验
-    }catch(const exception&){
-        return info;                                // 读失败，valid 保持 false
-    }
-    info.header=header;
-
-    error_code ec;
-    uintmax_t sz=filesystem::file_size(hufPath,ec);
-    if(ec){return info;}
-    info.fileSize=sz;
-
-    uint64_t orig=0;
-    for(int i=0;i<256;i++){orig+=info.header.freq[i];}
-    info.originalSize=orig;
-    info.ratio=orig?(double)info.fileSize/orig:0.0;
-    info.valid=(info.fileSize==sizeof(a5::HufHeader)+info.header.dataSize);
-    return info;
+bool recompress(const string& srcPath,const string& hufPath){
+    return compress(srcPath,hufPath);
+}
 }

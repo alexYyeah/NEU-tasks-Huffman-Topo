@@ -1,26 +1,42 @@
 #include "codec.h"
 #include <exception>
+#include <filesystem>
+#include <system_error>
+
 namespace a5 {
-ArchiveInfo inspectArchive(const std::string& hufPath) {
-    ArchiveInfo info{};
-    std::vector<std::uint8_t> payload;
-    try {
-        readHufFile(hufPath, info.header, payload);
-    } catch (const std::exception&) {
-        return ArchiveInfo{};
+using namespace std;
+
+// ========== 模块7辅助：查压缩包信息 ==========
+ArchiveInfo inspectArchive(const string& hufPath){
+    ArchiveInfo info;
+    a5::HufHeader header;
+    vector<uint8_t> packBytes;
+    try{
+        a5::readHufFile(hufPath,header,packBytes);  // 模块6：统一读头，自带校验
+    }catch(const exception&){
+        return info;                                // 读失败，valid 保持 false
     }
-    std::uint64_t count = 0;
-    for (int f : info.header.freq) {
-        info.originalSize += static_cast<std::uint64_t>(f);
-        if (f != 0) ++count;
+    info.header=header;
+
+    error_code ec;
+    uintmax_t sz=filesystem::file_size(hufPath,ec);
+    if(ec){return info;}
+    info.fileSize=sz;
+
+    uint64_t orig=0;
+    int count=0;
+    for(int i=0;i<256;i++){
+        orig+=info.header.freq[i];
+        if(info.header.freq[i]){count++;}
     }
+    info.originalSize=orig;
+    info.ratio=orig?(double)info.fileSize/orig:0.0;
     // A10 checks exact length; these are the validated snapshot's bytes.
-    info.fileSize = 15 + 9 * count + info.header.dataSize;
-    if (info.originalSize != 0) {
-        info.ratio = static_cast<double>(info.fileSize) /
-                     static_cast<double>(info.originalSize);
-    }
-    info.valid = true;
+    info.valid=(info.fileSize==15+9*count+info.header.dataSize);
     return info;
+}
+
+ArchiveInfo query_archive_info(const string& hufPath){
+    return inspectArchive(hufPath);
 }
 }

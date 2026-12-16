@@ -5,8 +5,11 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 endif()
 add_library(a5_core STATIC
   src/huffman_tree.cpp
+  src/huffman_legacy.cpp
   src/frequency.cpp
   src/codec.cpp
+  src/archive_info.cpp
+  src/aux_output.cpp
   src/bit_stream.cpp
   src/file_format.cpp
   src/input.cpp

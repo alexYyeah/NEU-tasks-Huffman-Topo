@@ -32,4 +32,5 @@ UpdateResult update_frequency(FrequencyTable freq, Byte ch, std::uint64_t new_va
 UpdateResult increment_frequency(FrequencyTable freq, Byte ch, std::uint64_t delta, legacy::HuffmanTree& tree);
 UpdateResult decrement_frequency(FrequencyTable freq, Byte ch, std::uint64_t delta, legacy::HuffmanTree& tree);
 ArchiveInfo query_archive_info(const std::string& hufPath);
+bool recompress(const std::string& srcPath,const std::string& hufPath);
 }

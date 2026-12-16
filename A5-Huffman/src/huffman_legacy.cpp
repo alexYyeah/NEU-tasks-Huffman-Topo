@@ -3,14 +3,17 @@
 #include <stdexcept>
 #include<algorithm>
 namespace a5::legacy {
+using namespace std;
 //统计频率
-void CountFrequence(const std::string &text, std::uint64_t freq[]) {
-    for (int i = 0; i < 256; ++i) freq[i] = 0;
-    for (unsigned char c : text) {
-        if (freq[c] == std::numeric_limits<std::uint64_t>::max()) {
-            throw std::overflow_error("frequency overflow");
+void CountFrequence(const string &text,uint64_t freq[]){
+    for(int i=0;i<256;i++){
+        freq[i]=0;
+    }
+    for(unsigned char c:text){
+        if(freq[c]==numeric_limits<uint64_t>::max()){
+            throw overflow_error("frequency overflow");
         }
-        ++freq[c];
+        freq[c]++;
     }
 }
 void CountFrequence(const std::string &text,int freq[]){
@@ -37,17 +40,10 @@ void InitHuffmanTree(HuffmanTree &T){
     }
 }
 //建哈夫曼树
-HuffmanTree BuildHuffmanT(const std::uint64_t freq[]){
-    std::uint64_t total = 0;
-    for (int i = 0; i < 256; ++i) {
-        if (freq[i] > std::numeric_limits<std::uint64_t>::max() - total) {
-            throw std::overflow_error("frequency total overflow");
-        }
-        total += freq[i];
-    }
+HuffmanTree BuildHuffmanT(const uint64_t freq[]){
 HuffmanTree T;
 InitHuffmanTree(T);
-std::priority_queue<HuffNode*,std::vector<HuffNode*>,comparefreq> pq;
+priority_queue<HuffNode*,vector<HuffNode*>,comparefreq> pq;
 for(int i=0;i<256;i++){
     if(freq[i]>0){
         HuffNode* node=&T.nodes[T.nodecount++];
@@ -66,6 +62,9 @@ while(pq.size()>1){
     HuffNode* b=pq.top();pq.pop();
     HuffNode* parent=&T.nodes[T.nodecount++];
     parent->ch=0;
+    if(a->frequence>numeric_limits<uint64_t>::max()-b->frequence){
+        throw overflow_error("frequency total overflow");
+    }
     parent->frequence=a->frequence+b->frequence;
     parent->lchild=(int)(a-T.nodes);
     parent->rchild=(int)(b-T.nodes);
@@ -91,7 +90,7 @@ HuffmanTree BuildHuffmanT(int freq[]) {
     return BuildHuffmanT(wide);
 }
 //生成编码表，左0右1
-void GenCode(HuffmanTree &T,int node,std::string path,std::string codes[]){
+void GenCode(HuffmanTree &T,int node,string path,string codes[]){
     if(node==-1){return;}
     if(T.nodes[node].lchild==-1&&T.nodes[node].rchild==-1){
     codes[(unsigned char)T.nodes[node].ch]=path.empty()?"0":path;
@@ -101,16 +100,16 @@ void GenCode(HuffmanTree &T,int node,std::string path,std::string codes[]){
     GenCode(T,T.nodes[node].rchild,path+"1",codes);
 }
 //编码
-std::string EnCode(const std::string &text,std::string codes[]){
-    std::string bits="";
+string EnCode(const string &text,string codes[]){
+    string bits="";
     for(unsigned char c:text){
         bits+=codes[c];
     }
     return bits;
 }
 //解码
-std::string DeCode(const std::string &bits,HuffmanTree &T){
-std::string results="";
+string DeCode(const string &bits,HuffmanTree &T){
+string results="";
 int root=T.root;
 if(root==-1){return results;}
 //
