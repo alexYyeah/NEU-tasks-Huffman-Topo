@@ -1,8 +1,6 @@
-#include <iostream>
 #include <string>
 #include <vector>
 #include <cstdint>
-#include <iomanip>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
@@ -15,12 +13,22 @@
 //函数在命名空间 a5 中，调用函数示例 a5::textToBytes(text)
 namespace a5{
 
+    void checkFileSize(
+        std::uintmax_t size,
+        std::uintmax_t limit
+    ){
+        if(size > limit){
+            throw std::length_error("超过应用层大小限制");
+        }
+    }
+
     //人工输入模块
-    std::vector<std::uint8_t> textToBytes(
+    Bytes textToBytes(
         const std::string& text
     ){
-        std::vector<std::uint8_t> data;
+        Bytes data;
 
+        checkFileSize(text.size());
         data.reserve(text.size());
 
         for (unsigned char c : text) {
@@ -31,9 +39,13 @@ namespace a5{
 
     
     //文件输入模块
-    std::vector<std::uint8_t> readFile(
-        const std::string& path
+    Bytes readFile(
+        const std::string& path,
+        std::uintmax_t limit
     ){
+        if(path.find('\0') != std::string::npos){
+            throw std::invalid_argument("路径含空字符");
+        }
         //1.采用二进制模式读取文件内容
         std::ifstream file(path, std::ios::binary); 
 
@@ -62,11 +74,13 @@ namespace a5{
         }
 
         //4.检查文件大小是否超出可表示范围
-        std::vector<std::uint8_t> data;
+        Bytes data;
 
         const auto byteCount {
             static_cast<std::uintmax_t> (size)
         };
+
+        checkFileSize(byteCount,limit);
 
         if (byteCount > data.max_size() ||
             byteCount > static_cast<std::uintmax_t>(
@@ -119,7 +133,7 @@ namespace a5{
 
     
         //随机数字模块
-        std::vector<std::uint8_t> generateRandomData(
+        Bytes generateRandomData(
         std::size_t length,
         const std::string& charset,
         std::optional<std::uint32_t> seed
@@ -130,9 +144,10 @@ namespace a5{
         }
     
         // 2. 创建动态顺序存储容器
-        std::vector<std::uint8_t> data;
+        Bytes data;
     
         // 3. 检查长度范围
+        checkFileSize(length);
         if (length > data.max_size()) {
             throw std::length_error("生成长度过大");
         }
