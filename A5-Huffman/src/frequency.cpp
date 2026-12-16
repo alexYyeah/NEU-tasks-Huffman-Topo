@@ -1,8 +1,7 @@
-void CountFrequence(const string &text,int freq[]){
-    for(int i=0;i<256;i++){
-        freq[i]=0;
+FrequencyTable count_frequency(const bytes& data) {
+    FrequencyTable freq{};         
+    for (unsigned char c : data) {  
+        ++freq[c];                 
     }
-    for(unsigned char c:text){
-        freq[c]++;
-    }
+    return freq;                   
 }
