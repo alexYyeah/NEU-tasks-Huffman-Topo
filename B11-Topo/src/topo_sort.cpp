@@ -1,6 +1,5 @@
 #include "topo_sort.h"
 #include <stdexcept>
-#include "topo.h.cpp"
 #include <stack>
 using namespace std;
 
