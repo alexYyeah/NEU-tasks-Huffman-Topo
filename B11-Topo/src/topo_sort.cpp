@@ -23,7 +23,7 @@ bool topoSort(const CSRGraph& g, const vector<int>& indeg,
             if (--deg[v] == 0) st.push(v);            
         }
     }
-    return static_cast<int>(order.size()) == g.n();   
+    return static_cast<int>(order.size()) == g.n();  } 
 
   bool dfs(int u, const CSRGraph& g, vector<int>& color,
          vector<int>& post, vector<int>& cycle) {
