@@ -6,7 +6,10 @@
 
 namespace b11 {
 
-void CSRGraph::build(int n, const std::vector<Edge>& edges) {
+void CSRGraph::build(
+    int n,
+    const std::vector<Edge>& edges
+) {
     if (n < 0) {
         throw std::invalid_argument("negative vertex count");
     }
@@ -61,15 +64,24 @@ int CSRGraph::m() const {
 }
 
 int CSRGraph::begin(int u) const {
-    return h_.at(u);
+    if (u < 0 || u >= n_) {
+        throw std::out_of_range("vertex out of range");
+    }
+    return h_.at(static_cast<std::size_t>(u));
 }
 
 int CSRGraph::end(int u) const {
-    return h_.at(u + 1);
+    if (u < 0 || u >= n_) {
+        throw std::out_of_range("vertex out of range");
+    }
+    return h_.at(static_cast<std::size_t>(u) + 1);
 }
 
 int CSRGraph::at(int p) const {
-    return list_.at(p);
+    if (p < 0 || p >= m()) {
+        throw std::out_of_range("edge index out of range");
+    }
+    return list_.at(static_cast<std::size_t>(p));
 }
 
 }
