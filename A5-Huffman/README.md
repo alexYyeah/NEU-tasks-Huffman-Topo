@@ -11,6 +11,24 @@ ctest --test-dir build -C Debug --output-on-failure
 ./build/a5
 ~~~
 
+## 图形界面与哈夫曼树
+
+图形版与命令行版共用同一套建树、编解码和 HUF1 文件读写代码。默认构建只生成命令行版。图形版需安装 Qt 6 的 Widgets 和 SVG，运行界面测试还需要 Qt Test。在 A5-Huffman 目录中执行以下命令，若 CMake 找不到 Qt，可在第一条命令末尾加上 `-DCMAKE_PREFIX_PATH="Qt 套件目录"`。
+
+~~~sh
+cmake -S . -B build-gui -DA5_BUILD_GUI=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-gui --config Release
+ctest --test-dir build-gui -C Release --output-on-failure
+~~~
+
+- macOS 使用单配置生成器时，双击 `build-gui/gui/a5_gui.app`。Linux 可运行 `./build-gui/gui/a5_gui`。
+- Windows 使用 Visual Studio 生成器时，在对应 Qt 命令行中执行 `windeployqt --release build-gui\gui\Release\a5_gui.exe`，然后双击该程序。分享给组员时请连同生成的 DLL 和插件目录一起打包。
+
+1. 启动时显示 `HUFFMAN`。将输入改为 `AAAABBC`，点击叶子 C 或右侧的 C 行，可看到两条标为 0 的分支高亮，编码为 `00`。滚轮缩放，拖动画布平移，点“适应窗口”查看全树。“导出 SVG”保存完整树图。
+2. 可以直接输入文本，也可以点“打开文件”或“随机数据”切换数据来源。点“压缩为 .huf”保存当前原文。中文按 UTF-8 字节统计，树上的 `0xE4` 等标签表示十六进制字节。
+3. 点“打开压缩包”加载并校验 .huf，查看码表和压缩率，再点“解压到…”选择新文件名。所有输出均拒绝覆盖已有文件。
+4. “查询字节”使用十进制值 0 到 255。“修改频率”可输入新值、`+2` 或 `-1`，只改变树图和码表。再次加载原文或压缩包可恢复。
+
 ## 中文菜单输入说明
 
 启动后先看“当前工作目录”。只输入文件名时，程序会在该目录读写文件。也可以输入完整路径，路径含空格时无需加引号。Windows 建议使用 Windows Terminal，输入和输出采用 UTF-8。
