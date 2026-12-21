@@ -1,6 +1,7 @@
 #include "topo_sort.h"
 #include <stdexcept>
 #include <stack>
+#include <vector>
 using namespace std;
 
 namespace b11 {
