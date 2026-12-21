@@ -1,0 +1,58 @@
+name: A5 Windows x64 release
+on:
+  push:
+    branches: [release/a5-win64-df0595f]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: df0595f8c6b196a36cdfdda8013afc6d2f0b5b59
+      TAG: a5-win64-df0595f
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Configure standalone A5 with static MSVC runtime
+        run: cmake -S A5-Huffman -B build -A x64 -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DBUILD_TESTING=ON
+      - name: Build Release
+        run: cmake --build build --config Release --parallel 2
+      - name: Run A5 tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Verify standalone executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item build/Release/a5.exe dist/a5.exe
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dumpbin = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          if (!$dumpbin) { throw 'dumpbin not found' }
+          $imports = & $dumpbin /DEPENDENTS dist/a5.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect imports' }
+          $imports
+          if ($imports -match '(MSVCP|VCRUNTIME|CONCRT|VCOMP)[0-9]|ucrtbased') { throw 'External VC runtime detected' }
+          Push-Location dist
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $output = @('1','AAAABBC','sample.huf','4','sample.huf','copy.txt','0') | .\a5.exe
+          if ($LASTEXITCODE -ne 0 -or (Get-Item sample.huf).Length -ne 44 -or (Get-Content -Raw copy.txt) -cne 'AAAABBC') { throw 'Standalone test failed' }
+          Pop-Location
+      - name: Publish a5.exe and verify release download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sha = (Get-FileHash dist/a5.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $notes = "Windows 10/11 x64 中文控制台版。下载下方的 a5.exe，双击启动，无需安装编译器。输入 0 退出。请使用新文件名保存，原文上限 4 MiB。程序未进行数字签名。"
+          $notes += [Environment]::NewLine + [Environment]::NewLine + "SHA-256 " + $sha
+          gh release create $env:TAG dist/a5.exe --target $env:SOURCE_SHA --title "A5 哈夫曼压缩软件 · Windows x64 中文版" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot publish release' }
+          gh release download $env:TAG --pattern a5.exe --dir verify
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash verify/a5.exe).Hash -ne $sha) { throw 'Release verification failed' }
+          Write-Host "Verified SHA-256 $sha"
