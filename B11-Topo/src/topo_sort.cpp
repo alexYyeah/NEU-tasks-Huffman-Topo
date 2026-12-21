@@ -4,6 +4,7 @@
 #include <vector>
 #include <algorithm>
 using namespace std;
+using namespace b11;
 
 namespace b11 {
 
