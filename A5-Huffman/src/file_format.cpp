@@ -289,8 +289,7 @@ std::string readHufFile(const std::string& path, HufHeader& header, Bytes& paylo
     }
 
     // 4. 提取载荷，复用甲的算法重建哈夫曼树并恢复 pad
-    using Difference = Bytes::difference_type;
-    Bytes tempPayload(bytes.begin() + static_cast<Difference>(pos), bytes.end());
+    Bytes tempPayload(bytes.begin() + static_cast<Bytes::difference_type>(pos), bytes.end());
     temp.dataSize = tempPayload.size();
     auto text = checkPayload(temp.freq, tempPayload, temp.pad);
 
