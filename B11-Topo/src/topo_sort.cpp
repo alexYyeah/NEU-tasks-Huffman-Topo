@@ -4,11 +4,9 @@
 #include <vector>
 #include <algorithm>
 using namespace std;
-using namespace b11;
-
 namespace b11 {
 
-bool topoSort(const CSRGraph& g, const vector<int>& indeg,
+bool topoSort(const CSRGraph& g, vector<int>& indeg,
               vector<int>& order) {
     vector<int> deg = indeg;     
     stack<int> st;                
@@ -27,29 +25,33 @@ bool topoSort(const CSRGraph& g, const vector<int>& indeg,
     }
     return static_cast<int>(order.size()) == g.n();  } 
 
-  bool dfs(int u, const CSRGraph& g, vector<int>& color,
-         vector<int>& post, vector<int>& cycle) {
+bool dfs(int u, const CSRGraph& g, vector<int>& color,
+         vector<int>& path, vector<int>& post, vector<int>& cycle) {
     color[u] = 1;
+    path.push_back(u);                       // 进入 u：记录当前递归路径
+
     for (int p = g.begin(u); p < g.end(u); ++p) {
         int v = g.at(p);
-        if (color[v] == 1) {           // 撞到"在栈中"的点 => 找到回边 => 有环
+        if (color[v] == 1) {                 // 回边：v 必在 path 上
             cycle.clear();
-            cycle.push_back(v);        // 环的起点
-            cycle.push_back(u);        // 沿路径往回收集，直到 v 为止
-            for (int x = post.back(); x != v; x = post.back()) {
-                // post 暂存当前路径，用于回溯环路径
-                cycle.push_back(x);
-                post.pop_back();
+            for (int i = (int)path.size() - 1; ; --i) {
+                cycle.push_back(path[i]);
+                if (path[i] == v) break;     // 收集到环起点 v（含）为止
             }
-            reverse(cycle.begin(), cycle.end());
-            return false;              // 发现环，终止
+            reverse(cycle.begin(), cycle.end());  // 得到 v -> ... -> u
+            return false;
         }
-        if (color[v] == 0 && !dfs(v, g, color, post, cycle)) return false;
+        if (color[v] == 0 && !dfs(v, g, color, path, post, cycle))
+            return false;
     }
+
     color[u] = 2;
-    post.push_back(u);                 // 完成时间：后序记录
+    path.pop_back();                         // u 结束：弹出路径
+    post.push_back(u);                       // 后序记录照常保留（拓扑排序用）
     return true;
 }
+
+
 
 
 bool dfsSort(const CSRGraph& g, vector<int>& order,
