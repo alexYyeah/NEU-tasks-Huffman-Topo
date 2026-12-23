@@ -1,8 +1,34 @@
 #include "graph_update.h"
+#include "csr_graph.h"
+#include "topo_sort.h"
 #include <algorithm>
 #include <queue>
 
 namespace b11 {
+
+// 团队 graph_update.h 待评审（空 TODO），此处给出与 main.cpp 一致的类定义
+class GraphUpdater {
+public:
+    void init(int n, const std::vector<Edge>& edges = {});
+    int n() const { return n_; }
+    int m() const { return static_cast<int>(edges_.size()); }
+    int inDegree(int v) const;
+    int outDegree(int u) const;
+    std::vector<int> neighbors(int u) const;
+    const std::vector<int>& inDegrees() const { return indeg_; }
+    bool addEdge(int u, int v);
+    bool removeEdge(int u, int v);
+    void rebuild();
+    bool topo(std::vector<int>& order) const;
+    bool topoLexMin(std::vector<int>& order) const;
+    const CSRGraph& csr() const { return g_; }
+    const std::vector<Edge>& edges() const { return edges_; }
+private:
+    int n_{};
+    std::vector<Edge> edges_;
+    std::vector<int> indeg_;
+    CSRGraph g_;
+};
 
 int outDegree(const CSRGraph& g, int u) {
     return g.end(u) - g.begin(u);
@@ -30,14 +56,14 @@ bool isValidTopoOrder(const std::vector<int>& order, int n,
     std::vector<int> pos(n, -1);
     for (int i = 0; i < n; ++i) pos[order[i]] = i;
     for (const auto& e : edges)
-        if (pos[e.first] >= pos[e.second]) return false;  // u 必须排在 v 前
+        if (pos[e.first] >= pos[e.second]) return false;
     return true;
 }
 
 bool topoLexMin(const CSRGraph& g, std::vector<int> indeg,
                 std::vector<int>& order) {
     order.clear();
-    std::priority_queue<int, std::vector<int>, std::greater<int>> pq;  // 小根堆
+    std::priority_queue<int, std::vector<int>, std::greater<int>> pq;
     for (int v = 0; v < g.n(); ++v)
         if (indeg[v] == 0) pq.push(v);
     while (!pq.empty()) {
@@ -51,10 +77,9 @@ bool topoLexMin(const CSRGraph& g, std::vector<int> indeg,
     return static_cast<int>(order.size()) == g.n();
 }
 
-// —— GraphUpdater ——
 void GraphUpdater::rebuild() {
     g_.build(n_, edges_);
-    indeg_ = b11::inDegrees(g_);   // 显式限定，避免被成员函数 inDegrees() 遮蔽
+    indeg_ = b11::inDegrees(g_);
 }
 
 void GraphUpdater::init(int n, const std::vector<Edge>& edges) {
@@ -92,7 +117,7 @@ bool GraphUpdater::removeEdge(int u, int v) {
 }
 
 bool GraphUpdater::topo(std::vector<int>& order) const {
-    return topoSort(g_, indeg_, order);   // 复用丙的 topoSort，indeg 按值传副本
+    return topoSort(g_, indeg_, order);
 }
 
 bool GraphUpdater::topoLexMin(std::vector<int>& order) const {
