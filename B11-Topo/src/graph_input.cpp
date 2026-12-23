@@ -16,26 +16,17 @@ int readInt(std::istream& input, const char* field) {
             throw std::runtime_error("输入流读取失败");
         }
 
-        throw std::invalid_argument(
-            std::string("缺少或无法读取整数: ") + field
-        );
+        throw std::invalid_argument(std::string("缺少或无法读取整数: ") + field);
     }
 
     int value{};
     const char* first = token.data();
     const char* last = first + token.size();
 
-    const auto result = std::from_chars(
-        first, last, value
-    );
+    const auto result = std::from_chars(first, last, value);
 
-    if (
-        result.ec != std::errc{} ||
-        result.ptr != last
-    ) {
-        throw std::invalid_argument(
-            std::string("非法整数: ") + field
-        );
+    if (result.ec != std::errc{} || result.ptr != last) {
+        throw std::invalid_argument(std::string("非法整数: ") + field);
     }
 
     return value;
@@ -62,29 +53,19 @@ GraphInput readGraph(std::istream& input) {
     // 3. 创建输入结果
     GraphInput graph;
     graph.n = n;
-
-    graph.edges.reserve(
-        static_cast<std::size_t>(m)
-    );
-
-    graph.indeg.resize(
-        static_cast<std::size_t>(n), 0
-    );
+    graph.edges.reserve(static_cast<std::size_t>(m));
+    graph.indeg.resize(static_cast<std::size_t>(n), 0);
 
     // 4. 按声明边数读取、校验、保存
     for (int i = 0; i < m; ++i) {
         const int u = readInt(input, "u");
         const int v = readInt(input, "v");
 
-        if (
-            u < 0 || u >= n ||
-            v < 0 || v >= n
-        ) {
+        if (u < 0 || u >= n || v < 0 || v >= n) {
             throw std::out_of_range("边的顶点编号越界");
         }
 
         graph.edges.emplace_back(u, v);
-
         ++graph.indeg[v];
     }
 
@@ -93,20 +74,14 @@ GraphInput readGraph(std::istream& input) {
 }
 
 GraphInput readGraphFile(const std::string& path) {
-    if (path.empty() ||
-        path.find('\0') != std::string::npos) {
-
-        throw std::invalid_argument(
-            "文件路径为空或含空字符"
-        );
+    if (path.empty() || path.find('\0') != std::string::npos) {
+        throw std::invalid_argument("文件路径为空或含空字符");
     }
 
     std::ifstream file(std::filesystem::u8path(path));
 
     if (!file) {
-        throw std::runtime_error(
-            "无法打开图文件: " + path
-        );
+        throw std::runtime_error("无法打开图文件: " + path);
     }
 
     GraphInput graph = readGraph(file);
@@ -116,15 +91,11 @@ GraphInput readGraphFile(const std::string& path) {
     std::string extra;
 
     if (file >> extra) {
-        throw std::invalid_argument(
-            "边数量之后存在额外数据"
-        );
+        throw std::invalid_argument("边数量之后存在额外数据");
     }
 
     if (file.bad() || !file.eof()) {
-        throw std::runtime_error(
-            "检查文件末尾失败"
-        );
+        throw std::runtime_error("检查文件末尾失败");
     }
 
     return graph;

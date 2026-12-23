@@ -1,4 +1,3 @@
-
 #include "csr_graph.h"
 #include <stdexcept>
 #include <cstddef>
@@ -6,15 +5,11 @@
 
 namespace b11 {
 
-void CSRGraph::build(
-    int n,
-    const std::vector<Edge>& edges
-) {
+void CSRGraph::build(int n, const std::vector<Edge>& edges) {
     if (n < 0) {
         throw std::invalid_argument("negative vertex count");
     }
-    if (edges.size() > static_cast<std::size_t>(
-                           std::numeric_limits<int>::max())) {
+    if (edges.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         throw std::length_error("edge count exceeds int range");
     }
 
