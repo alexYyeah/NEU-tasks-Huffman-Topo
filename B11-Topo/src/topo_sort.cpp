@@ -6,7 +6,7 @@
 using namespace std;
 namespace b11 {
 
-bool topoSort(const CSRGraph& g, vector<int>& indeg,
+bool topoSort(const CSRGraph& g, const vector<int>& indeg,
               vector<int>& order) {
     vector<int> deg = indeg;     
     stack<int> st;                
@@ -56,11 +56,11 @@ bool dfs(int u, const CSRGraph& g, vector<int>& color,
 
 bool dfsSort(const CSRGraph& g, vector<int>& order,
              vector<int>& cycle) {
-    vector<int> color(g.n(), 0), post;
+    vector<int> color(g.n(), 0), path, post;
     order.clear(); cycle.clear();
 
     for (int v = 0; v < g.n(); ++v)
-        if (color[v] == 0 && !dfs(v, g, color, post, cycle)) return false;
+        if (color[v] == 0 && !dfs(v, g, color, path, post, cycle)) return false;
 
     order.assign(post.rbegin(), post.rend());  // 后序的逆序 = 拓扑序
     return true;
