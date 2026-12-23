@@ -4,7 +4,9 @@
 #include <sstream>
 #include <locale>
 #include <stdexcept>
+
 namespace a5 {
+
 void saveCodeTable(const std::string& path, const FrequencyTable& freq, const CodeTable& codes) {
     std::ostringstream text;
     text.imbue(std::locale::classic());
@@ -14,14 +16,13 @@ void saveCodeTable(const std::string& path, const FrequencyTable& freq, const Co
         if (codes[i].empty() || codes[i].find_first_not_of("01") != std::string::npos) {
             throw std::invalid_argument("码表含空编码或非二进制字符");
         }
-        text << "0x" << std::hex << std::uppercase
-             << std::setw(2) << std::setfill('0') << i
-             << std::dec << '\t' << freq[i] << '\t'
-             << codes[i] << '\t' << codes[i].size() << '\n';
+        text << "0x" << std::hex << std::uppercase << std::setw(2) << std::setfill('0') << i
+             << std::dec << '\t' << freq[i] << '\t' << codes[i] << '\t' << codes[i].size() << '\n';
     }
     if (!text) throw std::runtime_error("无法生成码表文本");
-    const auto content = text.str();
+    const std::string content = text.str();
     const Bytes bytes(content.begin(), content.end());
     writeFile(path, bytes);
 }
+
 }

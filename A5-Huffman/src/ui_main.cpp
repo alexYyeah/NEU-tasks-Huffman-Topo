@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -43,15 +44,14 @@ struct Model {
 };
 
 void printMenu() {
-    std::cout
-        << "\n========== A5 哈夫曼压缩 ==========\n"
-        << "  1. 输入文本并压缩    2. 压缩已有文件\n"
-        << "  3. 随机生成并压缩    4. 解压文件\n"
-        << "  5. 加载压缩包并查看信息\n"
-        << "  6. 查询指定字节      7. 保存码表\n"
-        << "  8. 修改内存频率      9. 列出全部编码\n"
-        << "  0. 退出\n"
-        << "使用 6–9 前，请先选 5 加载压缩包。\n";
+    std::cout << "\n========== A5 哈夫曼压缩 ==========\n"
+              << "  1. 输入文本并压缩    2. 压缩已有文件\n"
+              << "  3. 随机生成并压缩    4. 解压文件\n"
+              << "  5. 加载压缩包并查看信息\n"
+              << "  6. 查询指定字节      7. 保存码表\n"
+              << "  8. 修改内存频率      9. 列出全部编码\n"
+              << "  0. 退出\n"
+              << "使用 6–9 前，请先选 5 加载压缩包。\n";
 }
 
 std::string ask(const char* prompt) {
@@ -60,9 +60,7 @@ std::string ask(const char* prompt) {
     char c;
     while (std::cin.get(c) && c != '\n') {
         if (line.size() == a5::maxRawBytes) {
-            std::cin.ignore(
-                std::numeric_limits<std::streamsize>::max(), '\n'
-            );
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
             throw std::length_error("输入超过 4 MiB，请缩短后重试。");
         }
         line.push_back(c);
@@ -79,28 +77,20 @@ std::string ask(const char* prompt) {
     return line;
 }
 
-std::uint64_t number(
-    const char* prompt, std::uint64_t limit
-) {
-    const auto line = ask(prompt);
-    const auto end = line.data() + line.size();
+std::uint64_t number(const char* prompt, std::uint64_t limit) {
+    const std::string line = ask(prompt);
+    const char* const end = line.data() + line.size();
     std::uint64_t value{};
-    const auto result = std::from_chars(
-        line.data(), end, value
-    );
-    if (result.ec != std::errc{} ||
-        result.ptr != end || value > limit) {
-        throw std::invalid_argument(
-            "请输入 0 到 " + std::to_string(limit) + " 之间的十进制整数。"
-        );
+    const std::from_chars_result result = std::from_chars(line.data(), end, value);
+    if (result.ec != std::errc{} || result.ptr != end || value > limit) {
+        throw std::invalid_argument("请输入 0 到 " + std::to_string(limit) + " 之间的十进制整数。");
     }
     return value;
 }
 
 a5::Byte symbol() {
     return static_cast<a5::Byte>(
-        number("输入十进制字节值（0–255，例如 A 输入 65，空格输入 32）：", 255)
-    );
+        number("输入十进制字节值（0–255，例如 A 输入 65，空格输入 32）：", 255));
 }
 
 void requireModel(const Model& model) {
@@ -110,16 +100,13 @@ void requireModel(const Model& model) {
 }
 
 void printRow(const a5::QueryResult& row) {
-    std::cout << "字节 " << static_cast<unsigned>(row.ch)
-              << "  频率 " << row.frequency
-              << "  编码 " << row.code
-              << "  码长 " << row.code.size() << '\n';
+    std::cout << "字节 " << static_cast<unsigned>(row.ch) << "  频率 " << row.frequency
+              << "  编码 " << row.code << "  码长 " << row.code.size() << '\n';
 }
 
 void loadModel(Model& model) {
-    const auto info = a5::query_archive_info(
-        ask("输入已有压缩包路径（例如 sample.huf）：")
-    );
+    const a5::ArchiveInfo info =
+        a5::query_archive_info(ask("输入已有压缩包路径（例如 sample.huf）："));
     if (!info.valid) {
         throw std::runtime_error("加载失败，请检查路径、HUF1 格式及原文大小。原模型未改变。");
     }
@@ -131,8 +118,7 @@ void loadModel(Model& model) {
     next.loaded = true;
     model = std::move(next);
 
-    std::cout << "原文大小：" << info.originalSize
-              << " 字节，压缩包大小：" << info.fileSize
+    std::cout << "原文大小：" << info.originalSize << " 字节，压缩包大小：" << info.fileSize
               << " 字节，压缩率（包大小 / 原文大小）：";
     if (info.originalSize == 0) {
         std::cout << "N/A\n";
@@ -143,19 +129,17 @@ void loadModel(Model& model) {
 
 void updateModel(Model& model) {
     requireModel(model);
-    const auto ch = symbol();
-    std::cout << "当前频率为 " << model.freq[ch]
-              << "。本次修改只影响内存中的码表。\n";
-    const auto op = number("选择操作（1 设置  2 增加  3 减少）：", 3);
+    const a5::Byte ch = symbol();
+    std::cout << "当前频率为 " << model.freq[ch] << "。本次修改只影响内存中的码表。\n";
+    const std::uint64_t op = number("选择操作（1 设置  2 增加  3 减少）：", 3);
     if (op == 0) {
         throw std::invalid_argument("请选择 1、2 或 3。");
     }
-    const auto value = number(
-        op == 1 ? "输入新频率（0 表示移除该字节）：" :
-        op == 2 ? "输入要增加的次数（例如 3）：" :
-                  "输入要减少的次数（不能超过当前频率）：",
-        std::numeric_limits<std::uint64_t>::max()
-    );
+    const std::uint64_t value = number(op == 1   ? "输入新频率（0 表示移除该字节）："
+                                       : op == 2 ? "输入要增加的次数（例如 3）："
+                                                 : "输入要减少的次数（不能超过当前频率）：",
+                                       std::numeric_limits<std::uint64_t>::max());
+
     a5::UpdateResult result;
     if (op == 1) {
         result = a5::update_frequency(model.freq, ch, value, model.tree);
@@ -166,8 +150,8 @@ void updateModel(Model& model) {
     }
     model.freq = result.frequencies;
     model.codes = std::move(result.codes);
-    std::cout << (result.changed ? "频率已更新" : "频率未改变")
-              << "，当前频率为 " << model.freq[ch] << "，原压缩包未改变。\n";
+    std::cout << (result.changed ? "频率已更新" : "频率未改变") << "，当前频率为 " << model.freq[ch]
+              << "，原压缩包未改变。\n";
 }
 
 }
@@ -178,118 +162,77 @@ void run_menu() {
 #endif
     Model model{};
     std::error_code ec;
-    const auto dir = std::filesystem::current_path(ec);
+    const std::filesystem::path dir = std::filesystem::current_path(ec);
     if (!ec) {
         std::cout << "当前工作目录：" << dir.u8string() << '\n';
     }
-    std::cout
-        << "每次输入一项，按回车确认。原文最多 4 MiB。\n"
-        << "路径可含空格，无需引号。只填文件名时使用当前目录。\n"
-        << "请为输出指定新文件名，已有文件不会被覆盖。\n";
+    std::cout << "每次输入一项，按回车确认。原文最多 4 MiB。\n"
+              << "路径可含空格，无需引号。只填文件名时使用当前目录。\n"
+              << "请为输出指定新文件名，已有文件不会被覆盖。\n";
 
     while (true) {
         printMenu();
 
         try {
-            const auto choice =
-                number("请输入菜单编号（0–9）：", 9);
+            const std::uint64_t choice = number("请输入菜单编号（0–9）：", 9);
 
             switch (choice) {
-
                 // 退出
                 case 0:
                     return;
 
                 // 人工输入
                 case 1: {
-                    const auto text =
+                    const std::string text =
                         ask("输入一行原文（例如 AAAABBC，直接回车表示空文本）：");
+                    const std::string path = ask("输入新压缩包路径（例如 sample.huf）：");
 
-                    const auto path =
-                        ask("输入新压缩包路径（例如 sample.huf）：");
-
-                    if (
-                        text.size() >
-                        a5::maxRawBytes
-                    ) {
-                        throw std::length_error(
-                            "原文超过 4 MiB。"
-                        );
+                    if (text.size() > a5::maxRawBytes) {
+                        throw std::length_error("原文超过 4 MiB。");
                     }
 
-                    a5::compressBytes(
-                        a5::textToBytes(text),
-                        path
-                    );
-
+                    a5::compressBytes(a5::textToBytes(text), path);
                     std::cout << "压缩完成：" << path << "\n";
-
                     break;
                 }
 
                 // 文件输入
                 case 2: {
-                    const auto source =
+                    const std::string source =
                         ask("输入原文件路径（例如 input.txt 或 image.bmp）：");
+                    const std::string path = ask("输入新压缩包路径（例如 sample.huf）：");
 
-                    const auto path =
-                        ask("输入新压缩包路径（例如 sample.huf）：");
-
-                    if (
-                        a5::compress(source, path)
-                    ) {
+                    if (a5::compress(source, path)) {
                         std::cout << "压缩完成：" << path << "\n";
                     }
-
                     break;
                 }
 
                 // 随机输入
                 case 3: {
-                    const auto n = number(
-                        "输入随机数据长度（0–4194304 字节）：",
-                        a5::maxRawBytes
-                    );
-
-                    const auto charset =
+                    const std::uint64_t n =
+                        number("输入随机数据长度（0–4194304 字节）：", a5::maxRawBytes);
+                    const std::string charset =
                         ask("输入非空字符池（例如 ABC123，将从中随机抽取字节）：");
+                    const std::string path = ask("输入新压缩包路径（例如 sample.huf）：");
 
-                    const auto path =
-                        ask("输入新压缩包路径（例如 sample.huf）：");
+                    const a5::Bytes data =
+                        a5::generateRandomData(static_cast<std::size_t>(n), charset);
 
-                    const auto data =
-                        a5::generateRandomData(
-                            static_cast<
-                                std::size_t
-                            >(n),
-                            charset
-                        );
-
-                    a5::compressBytes(
-                        data,
-                        path
-                    );
-
+                    a5::compressBytes(data, path);
                     std::cout << "压缩完成：" << path << "\n";
-
                     break;
                 }
 
                 // 解压
                 case 4: {
-                    const auto path =
-                        ask("输入已有压缩包路径（例如 sample.huf）：");
-
-                    const auto output =
+                    const std::string path = ask("输入已有压缩包路径（例如 sample.huf）：");
+                    const std::string output =
                         ask("输入还原文件的新路径（例如 restored.txt，请保留原文件扩展名）：");
 
-                    if (
-                        a5::decompress(path, output)
-                    ) {
-                        std::cout
-                            << "解压完成：" << output << "\n";
+                    if (a5::decompress(path, output)) {
+                        std::cout << "解压完成：" << output << "\n";
                     }
-
                     break;
                 }
 
@@ -302,19 +245,14 @@ void run_menu() {
                 case 6: {
                     requireModel(model);
 
-                    const auto row = a5::query(
-                        model.freq,
-                        model.codes,
-                        symbol()
-                    );
+                    const std::optional<a5::QueryResult> row =
+                        a5::query(model.freq, model.codes, symbol());
 
                     if (row) {
                         printRow(*row);
                     } else {
-                        std::cout
-                            << "该字节在当前码表中没有编码。\n";
+                        std::cout << "该字节在当前码表中没有编码。\n";
                     }
-
                     break;
                 }
 
@@ -322,15 +260,9 @@ void run_menu() {
                 case 7: {
                     requireModel(model);
 
-                    a5::saveCodeTable(
-                        ask("输入码表的新文件路径（例如 codes.txt）："),
-                        model.freq,
-                        model.codes
-                    );
-
-                    std::cout
-                        << "码表已保存。\n";
-
+                    a5::saveCodeTable(ask("输入码表的新文件路径（例如 codes.txt）："), model.freq,
+                                      model.codes);
+                    std::cout << "码表已保存。\n";
                     break;
                 }
 
@@ -346,29 +278,17 @@ void run_menu() {
                     if (model.tree.root == -1) {
                         std::cout << "当前码表为空。\n";
                     }
-                    for (const auto& row :
-                        a5::query_all(
-                            model.freq,
-                            model.codes
-                        )
-                    ) {
+                    for (const a5::QueryResult& row : a5::query_all(model.freq, model.codes)) {
                         printRow(row);
                     }
-
                     break;
                 }
             }
-
         } catch (const EndInput&) {
             std::cout << "输入结束，程序已退出。\n";
-
             return;
-
         } catch (const std::exception& e) {
-            std::cout
-                << "操作失败："
-                << e.what()
-                << '\n';
+            std::cout << "操作失败：" << e.what() << '\n';
         }
     }
 }

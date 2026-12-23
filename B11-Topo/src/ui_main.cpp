@@ -6,8 +6,6 @@
 using namespace std;
 using namespace b11;
 
-void run_menu() {
-    std::cout << "B11 project scaffold: algorithms pending.\n";
     // TODO: 实现控制台菜单。
     
 // 分层输出拓扑序：入度为 0 的在第 0 层，逐层剥掉
@@ -51,7 +49,6 @@ void printCSR(const CSRGraph& g) {
             printf(" %d", g.at(p));
         printf("   (出度 %d)\n", g.end(u) - g.begin(u));
     }
-}
 }
 
 // 可选：导出 Graphviz DOT 文件，用 Graphviz 渲染成图
