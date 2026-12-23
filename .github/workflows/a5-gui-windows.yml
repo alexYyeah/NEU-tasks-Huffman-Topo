@@ -1,0 +1,83 @@
+name: A5 GUI Windows x64
+
+on:
+  push:
+    branches: [feat/a5-huffman-gui]
+    paths:
+      - 'A5-Huffman/**'
+      - '.github/workflows/a5-gui-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install Qt Widgets and SVG
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          archives: qtbase qtsvg
+          aqtversion: '==3.3.0'
+      - name: Build and test A5 including the GUI
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -S A5-Huffman -B build-gui -G "Visual Studio 17 2022" -A x64 -DA5_BUILD_GUI=ON -DBUILD_TESTING=ON "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR"
+          cmake --build build-gui --config Release --parallel 4
+          ctest --test-dir build-gui -C Release --output-on-failure
+      - name: Deploy and launch the extracted application
+        shell: pwsh
+        run: ./A5-Huffman/packaging/windows.ps1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: A5-GUI-Windows-x64
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: package
+    if: startsWith(github.event.head_commit.message, 'release(a5-gui):')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: A5-GUI-Windows-x64
+      - name: Publish a separate GUI release and verify the ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="a5-gui-win64-${GITHUB_SHA:0:7}"
+          zip=A5-Huffman-Windows-x64.zip
+          sha256sum "$zip" > SHA256SUMS.txt
+          cat > notes.md <<'END'
+          **Windows 10（1809 及以上）或 Windows 11，64 位 x64**
+
+          1. 下载 **A5-Huffman-Windows-x64.zip**，右键选择“全部解压”。
+          2. 打开解压后的文件夹，双击 **a5_gui.exe**。保留同目录的 DLL 和 platforms 文件夹。
+          3. 输入 `AAAABBC`，点击叶子 B，可看到编码 `01` 和高亮路径。
+
+          已包含 Qt 运行库，无需安装 Qt 或编译器。程序未进行数字签名。
+          两个 tar.xz 文件是 Qt 6.8.3 对应的库源码，运行时无需下载。
+          END
+          printf '\n**ZIP SHA-256**\n\n' >> notes.md
+          sed 's/^/    /' SHA256SUMS.txt >> notes.md
+          gh release create "$tag" "$zip" qtbase-*.tar.xz qtsvg-*.tar.xz \
+            --target "$GITHUB_SHA" --latest=false --notes-file notes.md \
+            --title "A5 哈夫曼树可视化 · Windows x64 图形版"
+          gh release download "$tag" --pattern "$zip" --dir verify
+          (cd verify && sha256sum --check ../SHA256SUMS.txt)
