@@ -74,7 +74,7 @@ static vector<vector<int>> topoLayers(const CSRGraph& g, const vector<int>& inde
     return res;
 }
 
-// 按 CSR 结构打印邻接关系，验收时演示"紧缩存储长什么样"
+// CSR 结构打印邻接关系
 static void printCSR(const CSRGraph& g) {
     printf("  h    = [");
     for (int i = 0; i < g.n(); ++i) printf("%d, ", g.begin(i));
@@ -86,7 +86,7 @@ static void printCSR(const CSRGraph& g) {
     }
 }
 
-// 可选：导出 Graphviz DOT 文件
+// （）导出 Graphviz DOT 文件
 static bool exportDOT(const CSRGraph& g, const char* filename) {
     FILE* fp = fopen(filename, "w");
     if (!fp) return false;
