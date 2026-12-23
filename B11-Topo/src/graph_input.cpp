@@ -23,7 +23,7 @@ int readInt(std::istream& input, const char* field) {
     const char* first = token.data();
     const char* last = first + token.size();
 
-    const auto result = std::from_chars(first, last, value);
+    const std::from_chars_result result = std::from_chars(first, last, value);
 
     if (result.ec != std::errc{} || result.ptr != last) {
         throw std::invalid_argument(std::string("非法整数: ") + field);

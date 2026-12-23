@@ -20,7 +20,7 @@ void saveCodeTable(const std::string& path, const FrequencyTable& freq, const Co
              << std::dec << '\t' << freq[i] << '\t' << codes[i] << '\t' << codes[i].size() << '\n';
     }
     if (!text) throw std::runtime_error("无法生成码表文本");
-    const auto content = text.str();
+    const std::string content = text.str();
     const Bytes bytes(content.begin(), content.end());
     writeFile(path, bytes);
 }

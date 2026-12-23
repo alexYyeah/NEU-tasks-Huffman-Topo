@@ -61,7 +61,7 @@ Bytes readFile(const std::string& path, std::uintmax_t limit) {
 
     //4.检查文件大小是否超出可表示范围
     Bytes data;
-    const auto byteCount{static_cast<std::uintmax_t>(size)};
+    const std::uintmax_t byteCount{static_cast<std::uintmax_t>(size)};
     checkFileSize(byteCount, limit);
 
     if (byteCount > data.max_size() ||
@@ -84,7 +84,7 @@ Bytes readFile(const std::string& path, std::uintmax_t limit) {
     }
 
     //7.批量读取
-    const auto count{static_cast<std::streamsize>(byteCount)};
+    const std::streamsize count{static_cast<std::streamsize>(byteCount)};
     file.read(reinterpret_cast<char*>(data.data()), count);
 
     //8.检查读取结果，返回字节数组

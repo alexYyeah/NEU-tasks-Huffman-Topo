@@ -18,7 +18,7 @@ void writeFile(const std::string& path, const Bytes& data) {
     }
 
     // 2. 检查目标文件是否已经存在
-    const auto target = std::filesystem::u8path(path);
+    const std::filesystem::path target = std::filesystem::u8path(path);
     if (std::filesystem::exists(std::filesystem::symlink_status(target))) {
         throw std::runtime_error("输出路径已存在: " + path);
     }
@@ -26,9 +26,9 @@ void writeFile(const std::string& path, const Bytes& data) {
     // 3. 以二进制模式打开输出文件
     // x 使检查后才出现的同名文件也不会被截断
 #ifdef _WIN32
-    auto file = _wfopen(target.c_str(), L"wbx");
+    std::FILE* file = _wfopen(target.c_str(), L"wbx");
 #else
-    auto file = std::fopen(target.c_str(), "wbx");
+    std::FILE* file = std::fopen(target.c_str(), "wbx");
 #endif
 
     if (!file) {
@@ -37,7 +37,7 @@ void writeFile(const std::string& path, const Bytes& data) {
 
     // 4. 批量写入字节
     if (!data.empty()) {
-        const auto written = std::fwrite(data.data(), 1, data.size(), file);
+        const std::size_t written = std::fwrite(data.data(), 1, data.size(), file);
 
         // 5. 检查写入结果
         if (written != data.size()) {
@@ -73,7 +73,7 @@ void appendLE(Bytes& output, std::uint64_t value, std::size_t width) {
 
     // 3. 从低位到高位逐个提取字节
     for (std::size_t i = 0; i < width; ++i) {
-        const auto byte = static_cast<std::uint8_t>((value >> (8 * i)) & 0xFFu);
+        const std::uint8_t byte = static_cast<std::uint8_t>((value >> (8 * i)) & 0xFFu);
 
         // 3. 追加到字节数组
         output.push_back(byte);
@@ -114,7 +114,7 @@ namespace a5 {
 // 读写两端共用同一棵树的建树规则和载荷检查
 static std::string checkPayload(const FrequencyTable& freq, const Bytes& payload, int& pad) {
     // 4. 调用甲的算法重建码表
-    auto tree = BuildHuffmanT(freq); // 用频率表重建同一棵树
+    HuffmanTree tree = BuildHuffmanT(freq); // 用频率表重建同一棵树
 
     CodeTable codes{};
     GenCode(tree, tree.root, "", codes);
@@ -127,8 +127,8 @@ static std::string checkPayload(const FrequencyTable& freq, const Bytes& payload
             continue;
         }
 
-        const auto f = freq[i];
-        const auto length = static_cast<std::uint64_t>(codes[i].size());
+        const std::uint64_t f = freq[i];
+        const std::uint64_t length = static_cast<std::uint64_t>(codes[i].size());
 
         if (length == 0) {
             throw std::logic_error("缺少哈夫曼编码");
@@ -142,18 +142,18 @@ static std::string checkPayload(const FrequencyTable& freq, const Bytes& payload
     }
 
     // 6. 检查预期载荷长度和补齐位数
-    const auto expectedBytes = validBits / 8 + (validBits % 8 != 0);
-    const auto expectedPad = static_cast<int>((8 - validBits % 8) % 8);
+    const std::uint64_t expectedBytes = validBits / 8 + (validBits % 8 != 0);
+    const int expectedPad = static_cast<int>((8 - validBits % 8) % 8);
 
     if (payload.size() != expectedBytes) {
         throw std::invalid_argument("载荷长度错误");
     }
 
     // 7. 检查实际补齐位是否全部为零
-    const auto bits = BytesToBitString(payload, expectedPad);
+    const std::string bits = BytesToBitString(payload, expectedPad);
 
     // 8. 检查单符号载荷、非法路径和实际解码频率
-    auto text = DeCode(bits, tree);
+    std::string text = DeCode(bits, tree);
     FrequencyTable actual{};
     CountFrequence(text, actual);
     if (actual != freq) {
@@ -170,7 +170,7 @@ void writeHufFile(const std::string& path, const HufHeader& header, const Bytes&
     std::uint64_t total = 0;
     std::uint16_t symbolCount = 0;
 
-    for (auto f : header.freq) {
+    for (std::uint64_t f : header.freq) {
         if (f > std::numeric_limits<std::uint64_t>::max() - total) {
             throw std::overflow_error("频率非法或总和过大");
         }
@@ -182,7 +182,7 @@ void writeHufFile(const std::string& path, const HufHeader& header, const Bytes&
         }
     }
 
-    const auto originalSize = total;
+    const std::uint64_t originalSize = total;
 
     // 3. 检查 pad 和实际载荷大小
     if (header.pad < 0 || header.pad > 7) {
@@ -239,7 +239,7 @@ void writeHufFile(const std::string& path, const HufHeader& header, const Bytes&
 std::string readHufFile(const std::string& path, HufHeader& header, Bytes& payload) {
     // 1. 读取文件并检查固定文件头
     // 最优前缀码不会比固定 8 位编码更长，另加最大稀疏表
-    const auto bytes = readFile(path, maxRawBytes + 15 + 9 * 256);
+    const Bytes bytes = readFile(path, maxRawBytes + 15 + 9 * 256);
 
     if (bytes.size() < 15) {
         throw std::invalid_argument("固定文件头截断");
@@ -256,8 +256,8 @@ std::string readHufFile(const std::string& path, HufHeader& header, Bytes& paylo
         throw std::invalid_argument("不支持的版本");
     }
 
-    const auto originalSize = huf1::readLE(bytes, pos, 8);
-    const auto symbolCount = huf1::readLE(bytes, pos, 2);
+    const std::uint64_t originalSize = huf1::readLE(bytes, pos, 8);
+    const std::uint64_t symbolCount = huf1::readLE(bytes, pos, 2);
 
     checkFileSize(originalSize);
     if (symbolCount > 256 || symbolCount > (bytes.size() - pos) / 9) {
@@ -269,8 +269,8 @@ std::string readHufFile(const std::string& path, HufHeader& header, Bytes& paylo
     std::uint64_t total = 0;
 
     for (std::size_t i = 0; i < symbolCount; ++i) {
-        const auto symbol = huf1::readLE(bytes, pos, 1);
-        const auto frequency = huf1::readLE(bytes, pos, 8);
+        const std::uint64_t symbol = huf1::readLE(bytes, pos, 1);
+        const std::uint64_t frequency = huf1::readLE(bytes, pos, 8);
 
         if (temp.freq[symbol] != 0) {
             throw std::invalid_argument("重复符号");
@@ -291,7 +291,7 @@ std::string readHufFile(const std::string& path, HufHeader& header, Bytes& paylo
     // 4. 提取载荷，复用甲的算法重建哈夫曼树并恢复 pad
     Bytes tempPayload(bytes.begin() + static_cast<Bytes::difference_type>(pos), bytes.end());
     temp.dataSize = tempPayload.size();
-    auto text = checkPayload(temp.freq, tempPayload, temp.pad);
+    std::string text = checkPayload(temp.freq, tempPayload, temp.pad);
 
     // 所有检查通过后再提交最终结果
     header = temp;

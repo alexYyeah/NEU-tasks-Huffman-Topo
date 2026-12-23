@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -77,10 +78,10 @@ std::string ask(const char* prompt) {
 }
 
 std::uint64_t number(const char* prompt, std::uint64_t limit) {
-    const auto line = ask(prompt);
-    const auto end = line.data() + line.size();
+    const std::string line = ask(prompt);
+    const char* const end = line.data() + line.size();
     std::uint64_t value{};
-    const auto result = std::from_chars(line.data(), end, value);
+    const std::from_chars_result result = std::from_chars(line.data(), end, value);
     if (result.ec != std::errc{} || result.ptr != end || value > limit) {
         throw std::invalid_argument("请输入 0 到 " + std::to_string(limit) + " 之间的十进制整数。");
     }
@@ -104,7 +105,8 @@ void printRow(const a5::QueryResult& row) {
 }
 
 void loadModel(Model& model) {
-    const auto info = a5::query_archive_info(ask("输入已有压缩包路径（例如 sample.huf）："));
+    const a5::ArchiveInfo info =
+        a5::query_archive_info(ask("输入已有压缩包路径（例如 sample.huf）："));
     if (!info.valid) {
         throw std::runtime_error("加载失败，请检查路径、HUF1 格式及原文大小。原模型未改变。");
     }
@@ -127,16 +129,16 @@ void loadModel(Model& model) {
 
 void updateModel(Model& model) {
     requireModel(model);
-    const auto ch = symbol();
+    const a5::Byte ch = symbol();
     std::cout << "当前频率为 " << model.freq[ch] << "。本次修改只影响内存中的码表。\n";
-    const auto op = number("选择操作（1 设置  2 增加  3 减少）：", 3);
+    const std::uint64_t op = number("选择操作（1 设置  2 增加  3 减少）：", 3);
     if (op == 0) {
         throw std::invalid_argument("请选择 1、2 或 3。");
     }
-    const auto value = number(op == 1   ? "输入新频率（0 表示移除该字节）："
-                              : op == 2 ? "输入要增加的次数（例如 3）："
-                                        : "输入要减少的次数（不能超过当前频率）：",
-                              std::numeric_limits<std::uint64_t>::max());
+    const std::uint64_t value = number(op == 1   ? "输入新频率（0 表示移除该字节）："
+                                       : op == 2 ? "输入要增加的次数（例如 3）："
+                                                 : "输入要减少的次数（不能超过当前频率）：",
+                                       std::numeric_limits<std::uint64_t>::max());
 
     a5::UpdateResult result;
     if (op == 1) {
@@ -160,7 +162,7 @@ void run_menu() {
 #endif
     Model model{};
     std::error_code ec;
-    const auto dir = std::filesystem::current_path(ec);
+    const std::filesystem::path dir = std::filesystem::current_path(ec);
     if (!ec) {
         std::cout << "当前工作目录：" << dir.u8string() << '\n';
     }
@@ -172,7 +174,7 @@ void run_menu() {
         printMenu();
 
         try {
-            const auto choice = number("请输入菜单编号（0–9）：", 9);
+            const std::uint64_t choice = number("请输入菜单编号（0–9）：", 9);
 
             switch (choice) {
                 // 退出
@@ -181,8 +183,9 @@ void run_menu() {
 
                 // 人工输入
                 case 1: {
-                    const auto text = ask("输入一行原文（例如 AAAABBC，直接回车表示空文本）：");
-                    const auto path = ask("输入新压缩包路径（例如 sample.huf）：");
+                    const std::string text =
+                        ask("输入一行原文（例如 AAAABBC，直接回车表示空文本）：");
+                    const std::string path = ask("输入新压缩包路径（例如 sample.huf）：");
 
                     if (text.size() > a5::maxRawBytes) {
                         throw std::length_error("原文超过 4 MiB。");
@@ -195,8 +198,9 @@ void run_menu() {
 
                 // 文件输入
                 case 2: {
-                    const auto source = ask("输入原文件路径（例如 input.txt 或 image.bmp）：");
-                    const auto path = ask("输入新压缩包路径（例如 sample.huf）：");
+                    const std::string source =
+                        ask("输入原文件路径（例如 input.txt 或 image.bmp）：");
+                    const std::string path = ask("输入新压缩包路径（例如 sample.huf）：");
 
                     if (a5::compress(source, path)) {
                         std::cout << "压缩完成：" << path << "\n";
@@ -206,11 +210,14 @@ void run_menu() {
 
                 // 随机输入
                 case 3: {
-                    const auto n = number("输入随机数据长度（0–4194304 字节）：", a5::maxRawBytes);
-                    const auto charset = ask("输入非空字符池（例如 ABC123，将从中随机抽取字节）：");
-                    const auto path = ask("输入新压缩包路径（例如 sample.huf）：");
+                    const std::uint64_t n =
+                        number("输入随机数据长度（0–4194304 字节）：", a5::maxRawBytes);
+                    const std::string charset =
+                        ask("输入非空字符池（例如 ABC123，将从中随机抽取字节）：");
+                    const std::string path = ask("输入新压缩包路径（例如 sample.huf）：");
 
-                    const auto data = a5::generateRandomData(static_cast<std::size_t>(n), charset);
+                    const a5::Bytes data =
+                        a5::generateRandomData(static_cast<std::size_t>(n), charset);
 
                     a5::compressBytes(data, path);
                     std::cout << "压缩完成：" << path << "\n";
@@ -219,8 +226,8 @@ void run_menu() {
 
                 // 解压
                 case 4: {
-                    const auto path = ask("输入已有压缩包路径（例如 sample.huf）：");
-                    const auto output =
+                    const std::string path = ask("输入已有压缩包路径（例如 sample.huf）：");
+                    const std::string output =
                         ask("输入还原文件的新路径（例如 restored.txt，请保留原文件扩展名）：");
 
                     if (a5::decompress(path, output)) {
@@ -238,7 +245,8 @@ void run_menu() {
                 case 6: {
                     requireModel(model);
 
-                    const auto row = a5::query(model.freq, model.codes, symbol());
+                    const std::optional<a5::QueryResult> row =
+                        a5::query(model.freq, model.codes, symbol());
 
                     if (row) {
                         printRow(*row);
@@ -270,7 +278,7 @@ void run_menu() {
                     if (model.tree.root == -1) {
                         std::cout << "当前码表为空。\n";
                     }
-                    for (const auto& row : a5::query_all(model.freq, model.codes)) {
+                    for (const a5::QueryResult& row : a5::query_all(model.freq, model.codes)) {
                         printRow(row);
                     }
                     break;
