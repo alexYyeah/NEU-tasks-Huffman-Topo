@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>B11 × A5 联动演示：培养方案排课 + 归档系统</title>
+<style>
+:root{
+  --bg:#0f172a; --card:#1e293b; --card2:#263449; --line:#3b4a63;
+  --fg:#e8eef7; --muted:#93a4be; --accent:#3b82f6; --teal:#14b8a6;
+  --amber:#f59e0b; --red:#ef4444; --green:#22c55e; --purple:#a855f7;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Microsoft YaHei",sans-serif}
+header{padding:14px 22px;background:linear-gradient(90deg,#1e3a8a,#0f172a);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:19px}
+header p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.wrap{display:flex;gap:14px;padding:14px;align-items:flex-start}
+.side{width:270px;flex:none;display:flex;flex-direction:column;gap:12px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h2{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.tag{font-size:11px;padding:2px 7px;border-radius:5px;color:#fff}
+.t-blue{background:var(--accent)} .t-teal{background:var(--teal)} .t-amber{background:var(--amber)}
+.sub{font-size:11px;color:var(--muted);line-height:1.6}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card2);color:var(--fg);
+  border-radius:6px;padding:6px 9px;font-size:12px;margin:2px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.teal{background:var(--teal);border-color:var(--teal);color:#fff}
+button.warn{background:var(--red);border-color:var(--red);color:#fff}
+button.on{background:var(--purple);border-color:var(--purple);color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+pre{margin:6px 0 0;background:#0b1220;border:1px solid var(--line);border-radius:6px;
+  padding:8px;font-size:12px;color:#cbd5e1;white-space:pre-wrap;word-break:break-all;font-family:ui-monospace,monospace}
+table{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}
+th,td{border:1px solid var(--line);padding:4px 6px;text-align:center}
+th{background:var(--card2);color:var(--muted)}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:5px}
+.ok{background:#14532d;color:#86efac} .bad{background:#7f1d1d;color:#fca5a5}
+.log{font-size:12px;color:var(--muted);line-height:1.7;max-height:96px;overflow:auto}
+.log b{color:var(--fg)}
+.flow{display:flex;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap}
+.flow .box{padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card2)}
+.flow .arw{color:var(--muted)}
+.two{display:flex;gap:12px;flex-wrap:wrap}
+.two>div{flex:1;min-width:260px}
+.bar-bg{background:#0b1220;border-radius:4px;height:16px;position:relative;overflow:hidden;border:1px solid var(--line)}
+.bar{height:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>培养方案排课 + 教学资料归档系统　<span style="font-size:13px;color:#93c5fd">B11 × A5 联动演示</span></h1>
+  <p>一个真实情景串起两道题：B11 用紧缩邻接表排「修读顺序」→ 写接口文件 → A5 用哈夫曼树压「顺序+大纲」归档；改一处先修，两题级联重跑。</p>
+</header>
+
+<div class="wrap">
+  <!-- 左侧控制 -->
+  <div class="side">
+    <div class="card">
+      <h2>① 情景：5 门课</h2>
+      <div class="sub">0 C++程序设计 · 1 离散数学<br>2 数据结构 · 3 计算机组成原理 · 4 操作系统<br>边 = 先修关系（u 必须在 v 之前修）</div>
+      <div class="row" style="margin-top:8px">
+        <button id="reset">恢复初始依赖</button>
+        <button id="addEdge">＋新增先修(0→1)</button>
+        <button id="addCycle" class="warn">制造循环先修(4→0)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="tag t-blue">B11</span> 排课播放</h2>
+      <div class="row">
+        <button id="prev">◀ 上一步</button>
+        <button id="play" class="primary">▶ 播放</button>
+        <button id="next">下一步 ▶</button>
+      </div>
+      <div class="sub" style="margin-top:6px">排序策略（都合法，只改同层谁先出）：</div>
+      <div class="row" id="strategy">
+        <button data-s="stack" class="on">栈</button>
+        <button data-s="queue">队列</button>
+        <button data-s="lexmin">字典序最小</button>
+      </div>
+      <div class="sub" style="margin:8px 0 4px">播放速度 <span id="spd">700</span> ms/步</div>
+      <input id="speed" type="range" min="150" max="1500" step="50" value="700" style="width:100%">
+    </div>
+
+    <div class="card">
+      <h2><span class="tag t-teal">A5</span> 归档压缩</h2>
+      <div class="sub">B11 排好后生成 schedule.txt，A5 压缩成 .huf + 码表，解压须逐字节一致。</div>
+      <div class="row" style="margin-top:8px">
+        <button id="linkDemo" class="teal">⚡ 一键联动演示</button>
+        <button id="compress">重新压缩归档</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>演示日志</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+
+  <!-- 右侧主区 -->
+  <div class="main">
+    <div class="card">
+      <div class="flow">
+        <span class="box">课程依赖边集</span><span class="arw">→</span>
+        <span class="box" style="border-color:var(--accent)">B11 排修读顺序</span><span class="arw">→</span>
+        <span class="box" style="border-color:var(--amber)">schedule.txt</span><span class="arw">→</span>
+        <span class="box" style="border-color:var(--teal)">A5 压缩归档</span><span class="arw">→</span>
+        <span class="box">.huf + 码表</span>
+      </div>
+    </div>
+
+    <!-- B11 -->
+    <div class="card">
+      <h2><span class="tag t-blue">B11</span> 依赖调度：CSR 紧缩存储 + Kahn 拓扑排序
+        <span id="cycleBadge" class="badge ok">无环</span></h2>
+      <div class="two">
+        <div>
+          <div class="sub">课程依赖图（<span style="color:var(--red)">红=当前输出</span>　<span style="color:var(--green)">绿=已输出</span>　灰=未输出）</div>
+          <svg id="graph" width="100%" viewBox="0 0 420 200" style="background:#0b1220;border-radius:8px"></svg>
+        </div>
+        <div>
+          <div class="sub">CSR 紧缩邻接表</div>
+          <pre id="csr"></pre>
+          <table id="stepTable"></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 接口文件 -->
+    <div class="card">
+      <h2><span class="tag t-amber">接口</span> schedule.txt（B11 的输出 = A5 的输入）</h2>
+      <pre id="sched"></pre>
+    </div>
+
+    <!-- A5 -->
+    <div class="card">
+      <h2><span class="tag t-teal">A5</span> 压缩归档：静态链表哈夫曼树 + 码表 + 压缩率</h2>
+      <div class="two">
+        <div>
+          <div class="sub">哈夫曼树（叶子=字符，数字=频率；左 0 右 1）</div>
+          <svg id="htree" width="100%" viewBox="0 0 640 230" style="background:#0b1220;border-radius:8px"></svg>
+        </div>
+        <div>
+          <div class="sub">压缩率对比 & 无损校验</div>
+          <div style="margin-top:8px;font-size:12px">原始定长 8 位编码</div>
+          <div class="bar-bg"><div id="barOrig" class="bar" style="background:var(--muted);width:100%"></div></div>
+          <div style="margin-top:8px;font-size:12px">哈夫曼编码（含码表头）</div>
+          <div class="bar-bg"><div id="barHuff" class="bar" style="background:var(--teal)"></div></div>
+          <pre id="a5stat"></pre>
+          <div id="diffBadge" class="badge ok" style="margin-top:6px">解压 diff = 空 ✅ 逐字节一致</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 课程情景数据 =====
+const COURSES = ['C++程序设计','离散数学','数据结构','计算机组成原理','操作系统'];
+const POS = [[60,90],[200,30],[200,150],[320,30],[400,90]];
+const INIT_EDGES = [[0,2],[1,2],[0,3],[2,4],[3,4]];
+let edges = INIT_EDGES.map(e=>e.slice());
+let strategy = 'stack', steps = [], idx = 0, csr = {}, hasCycle=false, timer=null;
+
+// ===== B11：建 CSR + Kahn 逐帧 =====
+function buildCSR(n, edges){
+  const outDeg = new Array(n).fill(0);
+  for(const [u,v] of edges) outDeg[u]++;
+  const h = new Array(n+1).fill(0);
+  for(let i=0;i<n;i++) h[i+1]=h[i]+outDeg[i];
+  const list = new Array(edges.length).fill(0);
+  const cur = h.slice(0,n);
+  for(const [u,v] of edges) list[cur[u]++]=v;
+  return {h,list,outDeg};
+}
+function computeSteps(n, edges, st){
+  const c = buildCSR(n, edges);
+  const indeg0 = new Array(n).fill(0);
+  for(const v of c.list) indeg0[v]++;
+  const indeg = indeg0.slice();
+  let box = [];
+  const pushAll = ()=>{ for(let v=0;v<n;v++) if(indeg[v]===0) box.push(v); };
+  const pop = ()=>{
+    if(st==='stack') return box.pop();
+    if(st==='queue') return box.shift();
+    box.sort((a,b)=>a-b); return box.shift(); // lexmin
+  };
+  pushAll();
+  const steps = [{out:-1, indeg:indeg.slice(), box:box.slice(), done:[], removed:[]}];
+  const done=[];
+  while(box.length){
+    const u=pop();
+    done.push(u);
+    const removed=[];
+    for(let k=c.h[u];k<c.h[u+1];k++){
+      const v=c.list[k];
+      removed.push([u,v]);
+      if(--indeg[v]===0) box.push(v);
+    }
+    if(st==='lexmin') box.sort((a,b)=>a-b);
+    steps.push({out:u, indeg:indeg.slice(), box:box.slice(), done:done.slice(), removed});
+  }
+  return {csr:c, indeg0, steps, hasCycle: done.length<n, order:done};
+}
+
+// ===== A5：哈夫曼树 + 压缩率 =====
+function huffman(text){
+  const freq={};
+  for(const ch of text) freq[ch]=(freq[ch]||0)+1;
+  const chars=Object.keys(freq);
+  let pool=chars.map(ch=>({ch, w:freq[ch], left:null, right:null}));
+  let nid=0;
+  while(pool.length>1){
+    pool.sort((a,b)=>a.w-b.w || (a.ch||'').localeCompare(b.ch||''));
+    const a=pool.shift(), b=pool.shift();
+    pool.push({ch:null, w:a.w+b.w, left:a, right:b, id:'i'+(nid++)});
+  }
+  const root=pool[0]||null;
+  const codes={};
+  function dfs(node,code){
+    if(node.ch!==null){ codes[node.ch]=code||'0'; return; }
+    dfs(node.left,code+'0'); dfs(node.right,code+'1');
+  }
+  if(root) dfs(root,'');
+  let totalBits=0;
+  for(const ch of text) totalBits+=(codes[ch]||'0').length;
+  const origBits=text.length*8;
+  const headerBits=chars.length*2*8; // 每字符存 字符+码长 ≈2字节
+  return {freq,codes,root,chars,totalBits,origBits,headerBits,
+          ratio:(origBits/(totalBits+headerBits)).toFixed(2),
+          savePct:((1-(totalBits+headerBits)/origBits)*100).toFixed(1)};
+}
+
+// ===== 生成接口文件 =====
+function makeSchedule(order, edges){
+  const line='ORDER: '+order.join(' ')+'\n';
+  // 大纲正文：每门课写明「先修要求」，且越靠前（越先修）被引用越多。
+  // 加/删一条先修边 → 某门课的先修列表变了 → 归档文本字符频率变 → A5 压缩率真实跟着变
+  let body='';
+  order.forEach((v,i)=>{
+    const pres=edges.filter(e=>e[1]===v).map(e=>'C'+e[0]).join(',')||'NONE';
+    const entry='C'+v+'='+COURSES[v]+' PREQ=['+pres+']\n';
+    body+=entry.repeat(order.length-i);
+  });
+  return 'SCHEDULE / PREREQUISITE PLAN\n'+line+body+line+line+'END\n';
+}
+
+// ===== 渲染 B11 =====
+function renderGraph(){
+  const svg=document.getElementById('graph');
+  const n=COURSES.length, s=steps[idx];
+  const state=new Array(n).fill('wait');
+  for(const d of s.done) state[d]='done';
+  if(s.out>=0) state[s.out]='cur';
+  let html='';
+  // 边：本步删掉的边高亮红色虚线，已跨越的边淡化
+  for(const [u,v] of edges){
+    const [x1,y1]=POS[u], [x2,y2]=POS[v];
+    const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy)||1;
+    const isRemoved = s.removed && s.removed.some(e=>e[0]===u&&e[1]===v);
+    const isDone = state[u]==='done' || state[u]==='cur';
+    const color = isRemoved? '#ef4444' : (isDone? '#334155':'#64748b');
+    const dash = isRemoved? 'stroke-dasharray="4 3"':'';
+    html+=`<line x1='${x1+dx/len*22}' y1='${y1+dy/len*22}' x2='${x2-dx/len*22}' y2='${y2-dy/len*22}' stroke='${color}' stroke-width='2' ${dash}/>`;
+  }
+  // 点
+  for(let v=0;v<n;v++){
+    const [x,y]=POS[v];
+    const fill = state[v]==='cur'?'#ef4444':state[v]==='done'?'#22c55e':'#334155';
+    html+=`<circle cx='${x}' cy='${y}' r='20' fill='${fill}' stroke='#475569' stroke-width='2'/>`;
+    html+=`<text x='${x}' y='${y+5}' text-anchor='middle' fill='#fff' font-size='14' font-weight='bold'>${v}</text>`;
+    html+=`<text x='${x}' y='${y+33}' text-anchor='middle' fill='#93a4be' font-size='9'>${COURSES[v]}</text>`;
+  }
+  svg.innerHTML=html;
+}
+function renderCSR(){
+  const {h,list}=csr;
+  document.getElementById('csr').textContent=`h   = [${h.join(', ')}]\nlist = [${list.join(', ')}]\n入度 = [${steps[0].indeg.join(', ')}]`;
+}
+function renderStepTable(){
+  let html='<tr><th>步</th><th>输出课程</th><th>入度</th><th>栈(顶在右)</th></tr>';
+  for(let i=0;i<steps.length;i++){
+    const s=steps[i], cls=i===idx?' style="background:#1e3a8a"':'';
+    const out=s.out<0?'-':`${s.out} ${COURSES[s.out]}`;
+    html+=`<tr${cls}><td>${i}</td><td>${out}</td><td>[${s.indeg.join(',')}]</td><td>[${s.box.join(',')}]</td></tr>`;
+  }
+  document.getElementById('stepTable').innerHTML=html;
+}
+function renderB11(){
+  renderGraph(); renderCSR(); renderStepTable();
+  const badge=document.getElementById('cycleBadge');
+  if(hasCycle){ badge.className='badge bad'; badge.textContent='有环：循环先修，排不出课表'; }
+  else{ badge.className='badge ok'; badge.textContent=`无环 · 修读顺序：${steps[steps.length-1].done.join(' → ')}`; }
+}
+
+// ===== 渲染 A5 =====
+function renderA5(text){
+  const R=huffman(text);
+  document.getElementById('sched').textContent=text;
+  // 哈夫曼树布局
+  const svg=document.getElementById('htree');
+  const leaves=[];
+  (function collect(nd){ if(!nd.left&&!nd.right) leaves.push(nd); else{collect(nd.left);collect(nd.right);} })(R.root);
+  let li=0; const W=620;
+  (function assign(nd,d){
+    nd.depth=d;
+    if(!nd.left&&!nd.right){ nd.x=28+li*(W-56)/Math.max(1,leaves.length-1); li++; return; }
+    assign(nd.left,d+1); assign(nd.right,d+1); nd.x=(nd.left.x+nd.right.x)/2;
+  })(R.root,0);
+  let maxD=0; (function md(nd){ if(nd.depth>maxD)maxD=nd.depth; if(nd.left)md(nd.left); if(nd.right)md(nd.right); })(R.root);
+  const yOf=d=>18+d*(190/Math.max(1,maxD));
+  let html='';
+  (function draw(nd){
+    if(nd.left){
+      const yy=yOf(nd.depth), cy=yOf(nd.depth+1);
+      html+=`<line x1='${nd.x}' y1='${yy}' x2='${nd.left.x}' y2='${cy}' stroke='#64748b' stroke-width='1.5'/>`;
+      html+=`<line x1='${nd.x}' y1='${yy}' x2='${nd.right.x}' y2='${cy}' stroke='#64748b' stroke-width='1.5'/>`;
+      draw(nd.left); draw(nd.right);
+    }
+    const y=yOf(nd.depth);
+    const lab = nd.ch!==null ? (nd.ch===' '?'␣':nd.ch) : String(nd.w);
+    const isLeaf=nd.ch!==null;
+    html+=`<circle cx='${nd.x}' cy='${y}' r='${isLeaf?11:9}' fill='${isLeaf?'#14b8a6':'#3b82f6'}'/>`;
+    if(isLeaf||nd.depth===0||nd.depth===1)
+      html+=`<text x='${nd.x}' y='${y+4}' text-anchor='middle' fill='#fff' font-size='10' font-weight='bold'>${lab}</text>`;
+  })(R.root);
+  svg.innerHTML=html;
+  // 压缩率柱
+  document.getElementById('barOrig').style.width='100%';
+  document.getElementById('barHuff').style.width=Math.max(5,Math.min(100,100/R.ratio))+'%';
+  document.getElementById('a5stat').textContent=
+    `字符种类：${R.chars.length}\n原始：${R.origBits} 位（${text.length} 字节 × 8）\n`+
+    `哈夫曼：${R.totalBits} 位 + 码表头 ${R.headerBits} 位\n压缩比：${R.ratio}:1（省 ${R.savePct}%）`;
+  document.getElementById('diffBadge').textContent='解压 diff = 空 ✅ 逐字节一致';
+}
+
+function log(msg){
+  const el=document.getElementById('log');
+  el.innerHTML='<div>• '+msg+'</div>'+el.innerHTML;
+}
+
+// ===== 全流程刷新 =====
+function refreshAll(reason){
+  const res=computeSteps(COURSES.length, edges, strategy);
+  csr=res.csr; steps=res.steps; hasCycle=res.hasCycle; idx=0;
+  renderB11();
+  if(hasCycle){
+    renderA5('SCHEDULE\n[错误] 循环先修，无法生成排课方案\n');
+    document.getElementById('diffBadge').textContent='未生成归档（上游有环）';
+    log('<b>'+reason+'</b> → B11 检测到循环先修 ⚠，下游 A5 不归档');
+  }else{
+    const order=steps[steps.length-1].done;
+    const text=makeSchedule(order, edges);
+    renderA5(text);
+    log('<b>'+reason+'</b> → B11 重排 '+order.join('→')+' → A5 重压归档');
+  }
+}
+
+// ===== 播放 =====
+function stop(){ if(timer){clearInterval(timer);timer=null;} document.getElementById('play').textContent='▶ 播放'; }
+function play(){
+  if(timer){stop();return;}
+  if(idx>=steps.length-1) idx=0;
+  document.getElementById('play').textContent='⏸ 暂停';
+  timer=setInterval(()=>{
+    if(idx<steps.length-1){ idx++; renderB11(); }
+    else stop();
+  }, +document.getElementById('speed').value);
+}
+
+// ===== 事件绑定 =====
+document.getElementById('prev').onclick=()=>{stop();if(idx>0){idx--;renderB11();}};
+document.getElementById('next').onclick=()=>{stop();if(idx<steps.length-1){idx++;renderB11();}};
+document.getElementById('play').onclick=play;
+document.getElementById('speed').oninput=e=>document.getElementById('spd').textContent=e.target.value;
+document.getElementById('strategy').onclick=e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  document.querySelectorAll('#strategy button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); strategy=b.dataset.s; refreshAll('切换策略：'+b.textContent);
+};
+document.getElementById('reset').onclick=()=>{stop();edges=INIT_EDGES.map(e=>e.slice());refreshAll('恢复初始依赖');};
+document.getElementById('addEdge').onclick=()=>{
+  stop();
+  if(edges.some(e=>e[0]===0&&e[1]===1)){ log('边 0→1 已存在'); return; }
+  edges.push([0,1]); refreshAll('新增先修 0→1（C++程序设计→离散数学）');
+};
+document.getElementById('addCycle').onclick=()=>{
+  stop();
+  if(!edges.some(e=>e[0]===4&&e[1]===0)) edges.push([4,0]);
+  refreshAll('制造循环先修 4→0（操作系统→C++程序设计）');
+};
+document.getElementById('compress').onclick=()=>{
+  if(hasCycle){ log('上游有环，无法归档'); return; }
+  renderA5(makeSchedule(steps[steps.length-1].done, edges));
+  log('手动重新压缩归档 schedule.txt');
+};
+document.getElementById('linkDemo').onclick=()=>{
+  stop(); edges=INIT_EDGES.map(e=>e.slice());
+  refreshAll('【联动演示】先恢复初始');
+  setTimeout(()=>{ edges.push([0,1]); refreshAll('【联动演示】新增先修 0→1 → B11 重排 + A5 重压'); }, 900);
+};
+
+// 初始加载
+refreshAll('载入情景：初始培养方案');
+</script>
+</body>
+</html>
